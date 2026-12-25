@@ -1,4 +1,4 @@
-"""Выполняет скрипт в невидимом Chrome или Edge рядом с файлами ui/ и собирает то, что он прислал через send(имя, данные)."""
+"""Runs a script in headless Chrome or Edge next to the ui/ files and collects what it sends via send(name, data)."""
 import json
 import os
 import subprocess
@@ -13,7 +13,7 @@ PLACES = [os.path.join(os.environ.get(v, ""), p) for p in ("Google/Chrome/Applic
 PAGE = """<!doctype html><meta charset="utf-8"><script type="module">
 const send = async (name, body) => {
   for (let i = 0; ; i++) try { return await fetch('/send?' + name, { method: 'POST', body }); } catch (e) {
-    if (i > 5) throw e;                                    // сервер бывает занят: повторяем
+    if (i > 5) throw e;                                    // the server is sometimes busy: retry
     await new Promise((ready) => setTimeout(ready, 50));
   }
 };
@@ -23,10 +23,10 @@ try { const data = await (await fetch('/data')).json(); %s
 
 
 def run(script, data=None, seconds=60):
-    """script — тело модуля JavaScript: data уже прочитаны, доступны await, import('/rig.js') и send. Возвращает {имя: байты}."""
+    """script is a JavaScript module body: data is already loaded; await, import('/rig.js') and send work. Returns {name: bytes}."""
     browser = os.environ.get("CHROME") or next((p for p in PLACES if os.path.isfile(p)), None)
     if not browser:
-        raise SystemExit("Не найден Chrome или Edge. Укажите путь к нему в переменной CHROME.")
+        raise SystemExit("Chrome or Edge not found. Set the CHROME variable to its path.")
     pages = {"/": ("text/html; charset=utf-8", PAGE % script), "/data": ("application/json", json.dumps(data))}
     got, done = {}, threading.Event()
 
@@ -62,12 +62,12 @@ def run(script, data=None, seconds=60):
                                 f"http://127.0.0.1:{web.server_port}/"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             if not done.wait(seconds):
-                raise SystemExit("Браузер не ответил вовремя.")
+                raise SystemExit("The browser did not answer in time.")
         finally:
             job.terminate()
             job.wait(10)
             web.shutdown()
     error = got.pop("done").decode()
     if error:
-        raise SystemExit("Ошибка на странице: " + error)
+        raise SystemExit("Error on the page: " + error)
     return got

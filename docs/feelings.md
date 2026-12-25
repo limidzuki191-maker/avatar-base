@@ -1,108 +1,114 @@
-# Как программа понимает чувства
+# How the program understands feelings
 
-> Эта часть **не закончена**. Она работает и видна на лице, но часть чувств пропускает или путает. Ниже — честные числа и что можно улучшить.
+**English** · [Русский](ru/feelings.md)
 
-## Путь от голоса до лица
+> This part is **not finished**. It works and you can see it on the face, but it misses or mixes up some feelings. Below are honest numbers and what could be improved.
 
-| Шаг | Что происходит | Сколько занимает |
+It works for Russian speech. For other languages see [Another language](how-it-works.md#another-language).
+
+## From the voice to the face
+
+| Step | What happens | How long it takes |
 |---|---|---|
-| 1. Слух | Vosk распознаёт русскую речь помощника | слово готово через 0,2–0,45 с |
-| 2. Вся мысль | предложения, сказанные подряд, склеиваются: до 30 слов, пауза до 1,2 с | сразу |
-| 3. Смысл | сеть читает всю фразу и даёт шесть оценок | около 6 мс |
-| 4. Решение | правила решают, показывать ли чувство и насколько сильно | сразу |
-| 5. Лицо | брови, глаза, рот и наклон головы плавно меняются | около полсекунды |
+| 1. Hearing | Vosk recognizes the assistant's Russian speech | a word is ready in 0.2 to 0.45 s |
+| 2. The whole thought | sentences spoken one after another are joined: up to 30 words, pauses up to 1.2 s | at once |
+| 3. Meaning | the network reads the whole phrase and gives six scores | about 6 ms |
+| 4. Decision | rules decide whether to show the feeling and how strongly | at once |
+| 5. The face | brows, eyes, mouth and the tilt of the head change smoothly | about half a second |
 
-Сеть пересматривает мнение с каждым новым словом. Верное чувство появляется в среднем через 2,2 с после начала фразы.
+The network changes its mind with every new word. The right feeling appears on average 2.2 s after the phrase begins.
 
-## Что сделано своими силами, а что взято готовым
+## What is ours and what is ready-made
 
-**Своё:** 1246 учебных фраз, обучение (`tools/teach_feel.py`), расчёт сети на Rust без чужих библиотек (`src/feel.rs`), 766 слов-подсказок и правила решения (`ui/feel.js`), выражения лица (`ui/talk.js`).
+**Ours:** 1,246 training phrases, the training (`tools/teach_feel.py`), the network's code in Rust without third-party libraries (`src/feel.rs`), 766 cue words and the decision rules (`ui/feel.js`), the expressions (`ui/talk.js`).
 
-**Готовое:** [rubert-tiny2](https://huggingface.co/cointegrated/rubert-tiny2) — маленькая открытая сеть, которая понимает русские слова, но ничего не знает о чувствах. И Vosk, который переводит звук в текст.
+**Ready-made:** [rubert-tiny2](https://huggingface.co/cointegrated/rubert-tiny2), a small open network that understands Russian words but knows nothing about feelings. And Vosk, which turns sound into text.
 
-## Что внутри сети
+## Inside the network
 
-1. Каждое слово становится набором из 312 чисел. У близких по смыслу слов числа похожи.
-2. Три слоя уточняют смысл слова по соседям: «жаль» рядом с «расстались» и «жаль» в «не жаль» для сети разные вещи.
-3. Получается отпечаток фразы: 1872 числа о её смысле.
-4. Своя надстройка переводит отпечаток в шесть оценок: спокойно, радость, сочувствие, удивление, насмешка, сомнение.
-5. Слова из списка («рада», «ничего себе») добавляют подсказку, но решает сеть.
+1. Every word becomes a set of 312 numbers. Words with close meanings have similar numbers.
+2. Three layers refine the meaning of a word by its neighbors: "sorry" in "I'm so sorry you broke up" and in "I'm not sorry" are different things to the network.
+3. The result is a fingerprint of the phrase: 1,872 numbers about its meaning.
+4. Our own head turns the fingerprint into six scores: calm, joy, sympathy, surprise, teasing, doubt.
+5. Words from a list ("so glad", "no way") add a hint, but the network decides.
 
-Училась она на том, как фразы **слышит** программа, с ошибками распознавания, и на незаконченных фразах: всего 5836 примеров.
+It learned from phrases the way the program **hears** them, with recognition mistakes, and from unfinished phrases: 5,836 examples in all.
 
-## Правила решения
+## The rules
 
-- Пока фраза звучит, чувство показывается от 50% уверенности. В конце предложения хватает 30%, если «спокойно» не заметно сильнее.
-- От 70% чувство видно в полную силу, ниже — вполсилы.
-- Если в фразе есть хотя бы 10% грусти, улыбки не будет. Улыбка на грустном хуже пропущенной радости.
-- Деловая фраза успокаивает лицо. Сочувствие держится 12 секунд, радость, насмешка и сомнение 6, удивление 2,5.
-- Пока говорит человек, прежнее чувство гаснет, остаётся только сочувствие.
+- While the phrase is still being spoken, a feeling is shown from 50% confidence. At the end of a sentence 30% is enough, unless "calm" is clearly stronger.
+- From 70% the feeling is shown at full strength, below that at half strength.
+- If a phrase has at least 10% of sadness in it, there will be no smile. A smile at something sad is worse than a missed joy.
+- A businesslike phrase calms the face down. Sympathy lasts 12 seconds, joy, teasing and doubt 6, surprise 2.5.
+- While the person is speaking, the previous feeling fades. Only sympathy stays.
 
-## Точность
+## Accuracy
 
-590 фраз показаны программе по ходу речи. Каждую проверяла сеть, которую учили без набора, откуда взята эта фраза. Верно 79%.
+590 phrases were played to the program as if they were being spoken. Each one was judged by a network trained without the set that phrase came from. 79% were right.
 
-| Чувство | Верно |
+| Feeling | Right |
 |---|---|
-| Спокойно | 92% |
-| Сочувствие | 88% |
-| Сомнение | 87% |
-| Радость | 75% |
-| Насмешка | 71% |
-| Удивление | 60% |
+| Calm | 92% |
+| Sympathy | 88% |
+| Doubt | 87% |
+| Joy | 75% |
+| Teasing | 71% |
+| Surprise | 60% |
 
-Чаще всего ошибка значит, что лицо осталось спокойным. Хуже, когда на грустной фразе мелькает улыбка: это случилось 2 раза из 95.
+Most mistakes mean that the face stayed calm. It is worse when a smile slips through on a sad phrase: that happened 2 times out of 95.
 
-Отдельный экзамен проверяет всю цепочку сразу, от голоса до лица, на 75 фразах, под которые ничего не настраивали:
+A separate exam checks the whole chain, from the voice to the face, on 75 phrases that nothing was tuned for:
 
-| Фразы | Верно |
+| Phrases | Right |
 |---|---|
-| чувство названо словами («мне так жаль») | 22 из 30 |
-| чувство только намёком («ляг пока и не геройствуй, пожалуйста») | 27 из 42 |
-| длинные спокойные объяснения | 3 из 3 |
+| the feeling is named ("I'm so sorry") | 22 of 30 |
+| the feeling is only hinted at ("lie down for a bit and don't play the hero, please") | 27 of 42 |
+| long calm explanations | 3 of 3 |
 
-В экзамене одна улыбка на грустном. Это известная ошибка, она не исправлена.
+There was one smile at a sad phrase in the exam. It is a known mistake and it is not fixed.
 
-Все числа получены на учебном голосе Windows. На живых голосах точность не измерена.
+All the numbers come from a Windows training voice. The accuracy on real voices has not been measured.
 
-## Живые примеры
+## Live examples
 
-| Фраза | Оценка сети | Лицо | Верно? |
+The phrases were spoken in Russian, here is what they mean.
+
+| Phrase | The network's scores | Face | Right? |
 |---|---|---|---|
-| Ты сдал экзамен! Я так тобой горжусь | радость 88% | радость | да |
-| Мне так жаль, что вы расстались | сочувствие 89% | сочувствие | да |
-| Подожди, а чек где? Что-то тут не так | сомнение 98% | сомнение | да |
-| Как, уже женился? Когда успел? | удивление 44% | удивление вполсилы | да |
-| Ну да, посуда сама себя помыла | насмешка 46%, спокойно 43% | насмешка вполсилы | да, еле-еле |
-| Встреча завтра в десять, возьми паспорт | спокойно 85% | спокойно | да |
-| Прекрасно, дождь в день переезда | спокойно 78%, насмешка 8% | спокойно | нет, это ирония |
-| Он сказал, что очень рад, и ушёл | спокойно 51%, радость 39% | радость вполсилы | нет, рад не помощник |
-| Бабушка сегодня опять никого не узнала | удивление 48% | удивление вполсилы | нет, это грустно |
+| You passed the exam! I'm so proud of you | joy 88% | joy | yes |
+| I'm so sorry you two broke up | sympathy 89% | sympathy | yes |
+| Wait, where is the receipt? Something is off here | doubt 98% | doubt | yes |
+| What, he's married already? When did that happen? | surprise 44% | surprise, half strength | yes |
+| Sure, the dishes washed themselves | teasing 46%, calm 43% | teasing, half strength | yes, barely |
+| The meeting is tomorrow at ten, bring your passport | calm 85% | calm | yes |
+| Wonderful, rain on moving day | calm 78%, teasing 8% | calm | no, this is irony |
+| He said he was very glad, and left | calm 51%, joy 39% | joy, half strength | no, it is not the assistant who is glad |
+| Grandma didn't recognize anyone again today | surprise 48% | surprise, half strength | no, this is sad |
 
-## Чего она не умеет
+## What it cannot do
 
-- Слышит слова, а не интонацию. «Ну отлично» с горечью примет за радость.
-- Скрытую иронию узнаёт через раз.
-- Чужое чувство в пересказе («он сказал, что очень рад») может принять за чувство помощника.
-- Грустное без грустных слов может не узнать.
-- Слова человека не слышит, только помощника. Сама в разговорах не учится.
-- Учебные фразы написаны от женского лица («я так рада»). Для мужского голоса стоит добавить свои.
+- It hears words, not tone. A bitter "oh, great" will pass for joy.
+- It catches hidden irony about half the time.
+- It may take someone else's feeling ("he said he was very glad") for the assistant's own.
+- It may miss sadness when there are no sad words.
+- It does not hear what the person says, only the assistant. It does not learn from conversations.
+- The training phrases are written in a female voice, which matters in Russian grammar. For a male voice it is worth adding your own.
 
-## Как доучить
+## How to retrain it
 
-Понадобятся Python с `numpy` и Node.js.
+You need Python with `numpy`, and Node.js.
 
-1. Скачайте `model.safetensors` и `vocab.txt` со [страницы rubert-tiny2](https://huggingface.co/cointegrated/rubert-tiny2/tree/main) и положите в `models/rubert/`.
-2. Допишите фразы в `tools/teach_phrases.json`. У каждой четыре поля: `set` — имя набора, например `my`, `feel` — чувство, `text` — фраза, `heard` — как её слышит программа по ходу речи, можно оставить `[]`.
-3. Запустите `python tools/teach_feel.py`. Обучение занимает около полутора минут на обычном ноутбуке и записывает `vosk/feel.bin` и `ui/hint.js`.
-4. Соберите программу. Папка `vosk` должна быть [связана с ней ссылкой](how-it-works.md#сборка), тогда новый `feel.bin` подхватится сам.
-5. Проверьте: `python tools/teach_feel.py --verify`, потом `python tools/hear.py закрытые`.
+1. Download `model.safetensors` and `vocab.txt` from the [rubert-tiny2 page](https://huggingface.co/cointegrated/rubert-tiny2/tree/main) and put them into `models/rubert/`.
+2. Add phrases to `tools/teach_phrases.json`. Each one has four fields: `set` is the name of the set, for example `my`; `feel` is the feeling (`calm`, `joy`, `care`, `wow`, `sly` or `doubt`); `text` is the phrase; `heard` is how the program hears it as it is being spoken, you can leave it as `[]`.
+3. Run `python tools/teach_feel.py`. Training takes about a minute and a half on an ordinary laptop and writes `vosk/feel.bin` and `ui/hint.js`.
+4. Build the program. The `vosk` folder should be [linked next to it](how-it-works.md#building), then the new `feel.bin` is picked up by itself.
+5. Check it: `python tools/teach_feel.py --verify`, then `python tools/hear.py closed`.
 
-Фразы с пометкой «закрытые» в `tools/phrases.json` — это экзамен. Не берите их в обучение и не подгоняйте под них правила, иначе число станет красивым, а лицо лучше не станет.
+The phrases marked `closed` in `tools/phrases.json` are the exam. Do not use them for training and do not tune the rules to them, or the number will look better while the face does not.
 
-## Что попробовать дальше
+## What to try next
 
-- Добавить фразы для удивления и насмешки, они узнаются хуже всего.
-- Учесть интонацию: высоту и громкость голоса программа уже считает для губ (`src/voice.rs`).
-- Доучить саму основу, а не только надстройку. Это точнее, но дольше и требует видеокарты.
-- Собрать экзамен из настоящих разговоров, а не из фраз, прочитанных учебным голосом.
+- Add phrases for surprise and teasing, they are recognized worst of all.
+- Take tone into account: the program already measures the pitch bands and loudness of the voice for the lips (`src/voice.rs`).
+- Train the base network itself, not just the head. It is more accurate, but it takes longer and needs a graphics card.
+- Build an exam from real conversations instead of phrases read by a training voice.

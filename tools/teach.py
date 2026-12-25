@@ -1,6 +1,6 @@
-# Учит программу узнавать форму рта по звуку. Голоса Windows читают текст в память (вслух ничего не звучит) и отдают метки
-# звуков; по ним маленькая сеть учится переводить полосы частот из src/voice.rs в открытие и ширину рта.
-# teach.py — обучить и записать src/voice.json; teach.py --verify — после сборки сверить программу с расчётом.
+# Teaches the program to tell mouth shape from sound. Windows voices read text into memory (nothing plays aloud) and report
+# sound marks; from them a small network learns to turn the frequency bands of src/voice.rs into mouth opening and width.
+# teach.py: train and write src/voice.json; teach.py --verify: after a build, check the program against this math.
 import json
 import subprocess
 import sys
@@ -12,7 +12,7 @@ APP = Path(__file__).resolve().parent.parent
 CHECK = APP / "target/release/sound-check.exe"
 BANDS = 16
 VOICES = [("Irina", 0), ("Irina", 2), ("Irina", -2), ("Zira", 0), ("Zira", 1), ("David", 0), ("David", 1)]
-# метка звука Windows → открытие и ширина рта; None: губы готовятся к соседней гласной
+# Windows sound mark → mouth opening and width; None: the lips are getting ready for the neighboring vowel
 SHAPE = {0: (0, 0), 1: (.42, .1), 2: (.8, .1), 3: (.55, -.6), 4: (.5, .5), 5: (.35, -.2), 6: (.25, .9), 7: (.3, -1), 8: (.5, -.7),
          9: (.6, -.2), 10: (.5, -.4), 11: (.6, .3), 12: (.25, None), 13: (.22, None), 14: (.25, None), 15: (.13, None),
          16: (.18, -.4), 17: (.2, None), 18: (.06, None), 19: (.18, None), 20: (.22, None), 21: (0, None)}
@@ -66,7 +66,7 @@ public static class Make { public static void Run(string voice, string text, int
 
 
 def speech(folder):
-    """Голоса читают текст в файлы: звук 16 кГц и метки «миллисекунда номер_звука». Возвращает {(голос, темп): (полосы, метки)}."""
+    """Voices read text into files: 16 kHz audio and "millisecond sound_number" marks. Returns {(voice, rate): (bands, marks)}."""
     folder = Path(folder)
     for name, text in (("ru", RU), ("en", EN)):
         (folder / f"{name}.txt").write_text(text, "utf-8")
@@ -87,7 +87,7 @@ def tone_of(table):
 
 
 def features(table, tone):
-    """То же, что Voice::push: громкость и окраска голоса подстраиваются на ходу; рядом разница с тем, что было 30 мс назад."""
+    """Same as Voice::push: loudness and voice color adapt on the fly; alongside, the difference from 30 ms earlier."""
     peak, tone, heard = -20.0, tone.copy(), 0
     out = np.zeros((len(table), BANDS + 1))
     out[:, BANDS] = -4.5
@@ -107,14 +107,14 @@ def features(table, tone):
 
 
 def target(marks, n):
-    """Какая форма рта нужна на каждые 10 мс; середина окна разбора отстаёт от его конца на 16 мс."""
+    """Target mouth shape for every 10 ms; the middle of the analysis window lags its end by 16 ms."""
     t = np.arange(n) * 10 + 10 - 16
     v = marks[np.clip(np.searchsorted(marks[:, 0], t, "right") - 1, 0, len(marks) - 1), 1]
     known = np.array([SHAPE[x][1] is not None for x in v])
     wide = np.array([SHAPE[x][1] or 0. for x in v])
     wide = np.interp(np.arange(n), np.arange(n)[known], wide[known])
     soft = np.hanning(7)[1:-1] / np.hanning(7)[1:-1].sum()
-    weight = np.c_[1 + 3 * (v == MBP) + (v == 0), np.where(known, 1., .3)]       # губы на М, П, Б важнее всего
+    weight = np.c_[1 + 3 * (v == MBP) + (v == 0), np.where(known, 1., .3)]       # lips matter most on M, P, B
     return np.c_[np.convolve([SHAPE[x][0] for x in v], soft, "same"), np.convolve(wide, soft, "same")], weight
 
 
@@ -149,7 +149,7 @@ def run(model, x, table):
 
 
 def score(name, mouth, marks):
-    """Насколько губы попадают в метки: связь открытия, узнавание гласных, закрыт ли рот на М, П, Б."""
+    """How well the lips match the marks: opening correlation, vowel recognition, mouth shut on M, P, B."""
     v = marks[np.clip(np.searchsorted(marks[:, 0], np.arange(len(mouth)) * 10 - 6, "right") - 1, 0, len(marks) - 1), 1]
     link = np.corrcoef(mouth[:, 0], [SHAPE[x][0] for x in v])[0, 1]
     long = np.nonzero(np.diff(marks[:, 0]) > 50)[0]
@@ -158,8 +158,8 @@ def score(name, mouth, marks):
     a = np.mean([near(m) not in (I, U) for m in at[A]])
     i = np.mean([near(m) not in (A, O, U) for m in at[I]])
     shut = np.mean(at[MBP][:, 0] < .15)
-    print(f"{name}: связь открытия {link:.2f}; А не И и не У {a:.0%}; И не А, О, У {i:.0%}; на М, П, Б закрыт {shut:.0%}; "
-          f"ширина на И {at[I][:, 1].mean():.2f}, на О {at[O][:, 1].mean():.2f}, на У {at[U][:, 1].mean():.2f}")
+    print(f"{name}: opening correlation {link:.2f}; A not I or U {a:.0%}; I not A, O, U {i:.0%}; shut on M, P, B {shut:.0%}; "
+          f"width on I {at[I][:, 1].mean():.2f}, on O {at[O][:, 1].mean():.2f}, on U {at[U][:, 1].mean():.2f}")
     return link, a, shut
 
 
@@ -182,21 +182,21 @@ def main():
         net = json.loads((APP / "src/voice.json").read_text("utf-8"))
         model = np.array(net["mean"]), np.array(net["scale"]), [np.array(net[k]) for k in ("w1", "b1", "w2", "b2")]
         gap = max(np.percentile(np.abs(run(model, features(d[0], np.array(net["tone"])), d[0]) - d[0][:, 17:19]), 99.9) for d in data.values())
-        print(f"программа и расчёт расходятся не больше чем на {gap:.4f}")
-        assert gap < .01, "voice.rs считает не так, как teach.py (или программу не пересобрали)"
+        print(f"program and math differ by at most {gap:.4f}")
+        assert gap < .01, "voice.rs disagrees with teach.py (or the program was not rebuilt)"
         return
-    # проверка: Ирина на новых фразах и Зира, которой сеть не слышала
+    # test: Irina on new phrases, and Zira, whom the network never heard
     tone, model = fit(data, [k for k in VOICES if k[0] != "Zira"], .8)
     for k in (("Irina", 0), ("Zira", 0)):
         table, marks = data[k]
         cut = int(len(table) * .8) if k[0] == "Irina" else 0
         later = marks[marks[:, 0] >= cut * 10] - [cut * 10, 0]
-        link, a, shut = score(("новые фразы" if cut else "чужой голос") + f" ({k[0]})", run(model, features(table, tone), table)[cut:], later)
-        assert link >= .6 and a >= .8 and shut >= .7, "губы не попадают в звуки"
+        link, a, shut = score(("new phrases" if cut else "unseen voice") + f" ({k[0]})", run(model, features(table, tone), table)[cut:], later)
+        assert link >= .6 and a >= .8 and shut >= .7, "lips do not match the sounds"
     tone, (mean, scale, net) = fit(data, VOICES)
     r = lambda a: np.round(np.asarray(a, float), 4).tolist()
     (APP / "src/voice.json").write_text(json.dumps(dict(tone=r(tone), mean=r(mean), scale=r(scale), **dict(zip(("w1", "b1", "w2", "b2"), map(r, net))))), "utf-8")
-    print("записано", APP / "src/voice.json")
+    print("wrote", APP / "src/voice.json")
 
 
 if __name__ == "__main__":

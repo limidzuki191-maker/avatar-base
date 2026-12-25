@@ -1,5 +1,5 @@
-//! Проверка слуха: sound-check [--pid N] [--seconds N]. Разбор готовой записи: sound-check --raw файл (16 кГц, 16 бит, моно).
-//! sound-check --pcm: звук звонка идёт прямо в другую программу, на диск не пишется.
+//! Listening test: sound-check [--pid N] [--seconds N]. Analyze a recording: sound-check --raw file (16 kHz, 16-bit, mono).
+//! sound-check --pcm: pipes call audio straight to another program, nothing hits the disk.
 
 mod sound;
 mod voice;
@@ -15,9 +15,9 @@ fn db(samples: &[f32]) -> f64 {
 
 enum Message { Samples(Vec<f32>), Call(bool) }
 
-/// Для tools/teach.py: на каждые 10 мс уровень, 16 полос и форма рта.
+/// For tools/teach.py: level, 16 bands and mouth shape for every 10 ms.
 fn raw(path: &str) {
-    let bytes = std::fs::read(path).expect("не открыть запись");
+    let bytes = std::fs::read(path).expect("cannot open the recording");
     let samples: Vec<f32> = bytes.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
     let mut voice = voice::Voice::new();
     let mut out = String::new();
@@ -56,7 +56,7 @@ fn main() {
             ("--pid", Some(v)) => pid = Some(v as u32),
             ("--seconds", Some(v)) => seconds = v,
             _ => {
-                eprintln!("Ключи: --pid N, --seconds N");
+                eprintln!("Options: --pid N, --seconds N");
                 std::process::exit(2);
             }
         }
@@ -73,7 +73,7 @@ fn main() {
     let start = Instant::now();
     let end = start + Duration::from_secs(seconds);
     let mut call = false;
-    println!("беспроводные наушники: {}", sound::wireless());
+    println!("headphones wireless: {}", sound::wireless());
     let mics = sound::Mics::find();
     let (mut loud, mut chunks, mut max, mut in_call) = (0u32, 0u32, -120.0f64, 0.0);
     let mut window = Vec::new();
@@ -99,14 +99,14 @@ fn main() {
         window.clear();
         let t = unsafe { GetLocalTime() };
         println!(
-            "{:02}:{:02}:{:02}.{} call={} микрофон {:.3} {:7.1} дБ {}",
+            "{:02}:{:02}:{:02}.{} call={} mic {:.3} {:7.1} dB {}",
             t.wHour, t.wMinute, t.wSecond, t.wMilliseconds / 100,
             u8::from(call), mics.level(), level,
             "#".repeat(((level + 90.0) / 3.0).max(0.0) as usize)
         );
     }
     println!(
-        "Итого: звук громче -50 дБ {:.1} с, максимум {max:.1} дБ, звонок {in_call:.1} с, кусков {chunks}",
+        "Total: sound above -50 dB {:.1} s, peak {max:.1} dB, call {in_call:.1} s, chunks {chunks}",
         loud as f64 / 100.0
     );
 }

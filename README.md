@@ -1,195 +1,200 @@
-# avatar-base — живой аватар для голосового ИИ
+# avatar-base: a live avatar for voice AI
 
-Голосовые помощники умеют говорить, но у них нет лица. Эта программа даёт им лицо: нарисованный персонаж стоит поверх рабочего стола Windows, двигает губами под голос, смотрит на вас, кивает и меняет выражение под смысл сказанного.
+**English** · [Русский](README.ru.md)
 
-Сразу работает с голосовым режимом ChatGPT. Можно связать и с другой программой или со своим ИИ.
+Voice assistants can talk, but they have no face. This program gives them one: a drawn character that stands on top of your Windows desktop, moves its lips to the voice, looks at you, nods, and changes its expression to match what is being said.
 
-![Образец в разговоре](docs/demo.gif)
+It works with ChatGPT voice calls out of the box. You can also connect it to another app or to your own AI.
 
-> **Это основа, а не готовая программа.** Она работает, но ещё не закончена, и распознавание эмоций тоже не закончено: часть чувств программа пропускает или путает. Берите, меняйте, доделывайте под себя.
+![The sample character in a conversation](docs/demo.gif)
 
-**In English:** a free, open Windows desktop avatar that gives a voice AI a face. It listens to the voice of one app, moves the lips, recognises emotions from Russian speech and shows them on a layered 2D character. It works with ChatGPT voice calls out of the box. It is not tied to ChatGPT: point it at another Windows app by changing three lines, or let your own AI drive the face through a command, MCP or UDP. Everything runs locally and nothing is recorded. This is an unfinished base to build on. The docs are in Russian, issues in English are welcome.
+> **This is a base to build on, not a finished product.** It works, but it is not complete, and neither is the emotion recognition: some feelings are missed or mixed up. Take it, change it, finish it your way.
 
-- [О проекте](#о-проекте)
-- [Не только ChatGPT](#не-только-chatgpt)
-- [Что умеет](#что-умеет)
-- [Как включить](#как-включить)
-- [Эмоции](#эмоции)
-- [Свой персонаж](#свой-персонаж)
-- [Что можно поменять](#что-можно-поменять)
-- [Что не сделано и что можно добавить](#что-не-сделано-и-что-можно-добавить)
-- [Что дальше](#что-дальше)
-- [Приватность](#приватность)
-- [Для тех, кто собирает сам](#для-тех-кто-собирает-сам)
+> **About languages.** Lips, gaze and nods work with any language. Emotions are recognized from **Russian** speech only. [How to add another language](docs/how-it-works.md#another-language).
 
-## О проекте
+- [About the project](#about-the-project)
+- [Not just ChatGPT](#not-just-chatgpt)
+- [What it does](#what-it-does)
+- [Getting started](#getting-started)
+- [Emotions](#emotions)
+- [Your own character](#your-own-character)
+- [What you can change](#what-you-can-change)
+- [What is missing and what you could add](#what-is-missing-and-what-you-could-add)
+- [What comes next](#what-comes-next)
+- [Privacy](#privacy)
+- [Building it yourself](#building-it-yourself)
 
-Вы разговариваете с ИИ голосом, как обычно. Внизу экрана стоит персонаж. Когда помощник говорит, персонаж говорит вместе с ним. Когда говорите вы, он слушает и кивает. Помощник радуется за вас — персонаж улыбается, сочувствует — поднимает брови домиком, сомневается — приподнимает одну бровь. Между разговорами он дышит, моргает и следит за мышкой.
+## About the project
 
-Проект начинался как лицо для одного помощника в ChatGPT. Потом стало видно, что почти всё в нём общее: губам, взгляду и движениям неважно, какой ИИ говорит и кто нарисован. Поэтому основа отделена от того персонажа и выложена для всех.
+You talk to an AI by voice, as usual. A character stands at the bottom of your screen. When the assistant speaks, the character speaks with it. When you speak, it listens and nods. If the assistant is happy for you, the character smiles. If it feels for you, the brows go up in the middle. If it has doubts, one brow lifts. Between calls the character breathes, blinks and follows your mouse.
 
-**Кому пригодится:**
+It started as a face for one particular assistant in ChatGPT. Then it turned out that almost nothing in it is specific: the lips, the gaze and the movement do not care which AI is talking or who is drawn. So the base was separated from that character and published for everyone.
 
-- тем, кто много говорит с ИИ и хочет видеть собеседника;
-- тем, кто делает своего помощника и ищет ему лицо;
-- художникам, которые хотят оживить рисунок и не рисовать движение по кадрам;
-- тем, кто хочет сделать персонажа для стримов или приложение для витуберов и начать не с нуля;
-- тем, кому интересно, как на слабом компьютере сделать губы под голос и распознавание эмоций.
+**Who it is for:**
 
-**Из чего состоит.** Это отдельные части, каждую можно заменить:
+- people who talk to an AI a lot and want to see who they are talking to;
+- people who build their own assistant and need a face for it;
+- artists who want to bring a drawing to life without animating it frame by frame;
+- anyone who wants to make a stream character or a VTuber app and not start from zero;
+- anyone curious how lip sync and emotion recognition can run on a weak computer.
 
-| Часть | Что делает |
+**What it is made of.** These are separate parts, and you can replace any of them:
+
+| Part | What it does |
 |---|---|
-| Слух | берёт голос одной программы, замечает начало и конец разговора |
-| Губы | своя маленькая сеть переводит звук в форму рта |
-| Слова | Vosk распознаёт русскую речь без интернета |
-| Эмоции | своя сеть и правила выбирают одно из шести выражений |
-| Поведение | взгляд, моргание, кивки, раздумье, дыхание |
-| Рисунок | 20 слоёв, программа сама поворачивает и сгибает их |
+| Hearing | takes the voice of one app, notices when a call starts and ends |
+| Lips | a small network of our own turns sound into mouth shapes |
+| Words | Vosk recognizes Russian speech offline |
+| Emotions | our own network and rules pick one of six expressions |
+| Behavior | gaze, blinking, nods, thinking, breathing |
+| Drawing | 20 layers that the program turns and bends by itself |
 
-Всё считается на обычном ноутбуке: без мощной видеокарты, без платных сервисов и без отправки разговоров в интернет.
+Everything runs on an ordinary laptop: no powerful graphics card, no paid services, and no conversations sent to the internet.
 
-## Не только ChatGPT
+## Not just ChatGPT
 
-ChatGPT здесь только первый собеседник, программа к нему не привязана. Вот с чем её можно связать:
+ChatGPT is only the first one it learned to listen to. The program is not tied to it. Here is what you can connect:
 
-| С чем | Что для этого сделать | Состояние |
+| Connect to | What you need to do | Status |
 |---|---|---|
-| **ChatGPT для Windows** | ничего, работает сразу | готово |
-| **Другой голосовой помощник** | [поменять три строки](docs/how-it-works.md#другая-программа-вместо-chatgpt) и собрать заново | переключение проверено на пробной программе, с другими помощниками ещё нет |
-| **Программа для звонков**, лицо для собеседника | то же самое | как строкой выше |
-| **Свой ИИ на этом компьютере** | он сам [присылает чувство](docs/how-it-works.md#свой-ии-управляет-лицом-сам) командой, через MCP или UDP | готово, проверено |
-| **Свой голос**, для витуберов | [добавить](docs/how-it-works.md#приложение-для-витуберов) микрофон и камеру | не сделано |
+| **ChatGPT for Windows** | nothing, it works right away | done |
+| **Another voice assistant** | [change three lines](docs/how-it-works.md#another-app-instead-of-chatgpt) and rebuild | switching tested with a stand-in app, not yet with other assistants |
+| **A calling app**, as a face for the other person | the same | the same |
+| **Your own AI on this computer** | it [sends the feeling](docs/how-it-works.md#let-your-own-ai-drive-the-face) itself with a command, over MCP or UDP | done and tested |
+| **Your own voice**, for VTubers | [add](docs/how-it-works.md#a-vtuber-app) a microphone and a camera | not done |
 
-Подойдёт программа для Windows, которая говорит голосом и включает микрофон: по микрофону аватар понимает, что идёт разговор. Губы и эмоции заработают с ней так же, как с ChatGPT, если речь русская. С другим языком губы, взгляд и кивки останутся, а эмоции станут случайными. Чтобы их не было, уберите папку `vosk`.
+Any Windows app will do if it speaks and turns the microphone on: the microphone is how the avatar knows that a conversation is going on.
 
-## Что умеет
+## What it does
 
-- **Губы под голос.** Берёт звук только одной программы, по умолчанию ChatGPT, и только во время разговора.
-- **Шесть выражений лица:** спокойно, радость, сочувствие, удивление, насмешка, сомнение. Чувство определяется по словам помощника.
-- **Ведёт себя живо:** моргает, дышит, следит за мышкой, слушает, когда говорите вы, задумывается перед ответом. Волосы и лента качаются.
-- **Не мешает:** щелчки мимо персонажа проходят в программы под ним.
-- **Работает без интернета и бесплатно.** Сам аватар ничего не скачивает и не отправляет.
-- **Меняется целиком:** персонаж — это 20 картинок в папке.
+- **Lips follow the voice.** It takes sound from one app only, ChatGPT by default, and only during a conversation.
+- **Six expressions:** calm, joy, sympathy, surprise, teasing, doubt. The feeling comes from the assistant's words.
+- **It behaves like it is alive:** it blinks, breathes, follows the mouse, listens while you speak and thinks before it answers. The hair and the ribbon sway.
+- **It stays out of the way:** clicks next to the character go to the programs under it.
+- **It is free and works offline.** The avatar itself downloads nothing and sends nothing.
+- **It can be replaced entirely:** the character is 20 pictures in a folder.
 
-## Как включить
+## Getting started
 
-Нужны Windows 11 и приложение ChatGPT для Windows с голосовым режимом. Речь понимается русская.
+You need Windows 11 and the ChatGPT app for Windows with voice mode.
 
-1. Откройте раздел [**Releases**](../../releases/latest) и скачайте архив `avatar-base-….zip`.
-2. Распакуйте его в любую папку. Запускать прямо из архива нельзя.
-3. Дважды щёлкните по файлу **avatar.exe**. Персонаж появится внизу экрана, над панелью задач.
-4. Позвоните помощнику в ChatGPT. Аватар оживёт сам.
+1. Open [**Releases**](../../releases/latest) and download `avatar-base-….zip`.
+2. Unpack it into any folder. It will not run from inside the archive.
+3. Double-click **avatar.exe**. The character appears at the bottom of the screen, above the taskbar.
+4. Start a voice call in ChatGPT. The avatar comes alive by itself.
 
-При первом запуске Windows может предупредить о неизвестном издателе: у программы нет платной подписи. Если не доверяете готовому файлу, [соберите её сами](docs/how-it-works.md#сборка).
+**If you do not speak Russian with your assistant,** delete the `vosk` folder next to `avatar.exe`. The program listens for Russian words, so with any other language the expressions would be random. Without the folder you still get lips, gaze and nods.
 
-| Что сделать | Куда нажать |
+On the first start Windows may warn you about an unknown publisher: the program has no paid signature. If you do not trust the ready-made file, [build it yourself](docs/how-it-works.md#building).
+
+| To do this | Click here |
 |---|---|
-| Открыть ChatGPT | дважды щёлкнуть по персонажу |
-| Передвинуть | зажать левой кнопкой и тянуть в сторону |
-| Изменить размер, показать по грудь или по пояс | правая кнопка мыши по персонажу, «Размер» или «Вид» |
-| Губы спешат или отстают | правая кнопка, «Губы под голос» |
-| Спрятать и вернуть | щёлкнуть по значку возле часов; если его не видно, нажать стрелку `^` |
-| Выключить | правая кнопка, «Выход» |
+| Open ChatGPT | double-click the character |
+| Move it | hold the left button and drag sideways |
+| Change the size, show it from the shoulders or the waist up | right-click the character, "Size" or "View" |
+| Fix lips that are early or late | right-click, "Lip timing" |
+| Hide it and bring it back | click its icon near the clock; if you do not see it, click the `^` arrow |
+| Turn it off | right-click, "Quit" |
 
-**Если не работает:**
+The menu is in Russian on a Russian Windows and in English everywhere else.
 
-- *Персонажа не видно.* Щёлкните по его значку возле часов.
-- *Не замечает звонок.* Звонить нужно из приложения ChatGPT, а не из браузера. Если приложение установлено под другим именем, его [надо указать в коде](docs/how-it-works.md#другая-программа-вместо-chatgpt).
-- *Губы двигаются, а чувств нет.* Проверьте, что рядом с `avatar.exe` лежит папка `vosk`.
+**If something does not work:**
 
-Чтобы включать с рабочего стола, щёлкните по `avatar.exe` правой кнопкой и выберите «Отправить» → «Рабочий стол (создать ярлык)».
+- *You do not see the character.* Click its icon near the clock.
+- *It does not notice the call.* Call from the ChatGPT app, not from the browser. If your app is installed under a different name, you need to [set it in the code](docs/how-it-works.md#another-app-instead-of-chatgpt).
+- *The lips move but there are no emotions.* Check that the `vosk` folder is next to `avatar.exe`.
 
-## Эмоции
+## Emotions
 
-![Выражения лица образца](docs/faces.png)
+![The expressions of the sample character](docs/faces.png)
 
-Распознавание эмоций сделано своими силами. Программа слушает слова помощника, маленькая сеть оценивает смысл всей фразы, а правила решают, какое лицо показать. Для этого проекта написаны 1246 учебных фраз, обучение, расчёт сети и сами правила. Готовыми взяты только открытая основа для русского языка (rubert-tiny2) и распознавание речи (Vosk).
+The emotion recognition is our own work. The program listens to the assistant's words, a small network judges the meaning of the whole phrase, and a set of rules decides which face to show. The 1,246 training phrases, the training itself, the network's code and the rules were all made for this project. Only two parts are ready-made: an open base network for Russian (rubert-tiny2) and the speech recognition (Vosk).
 
-**Эта часть не закончена.** На незнакомых фразах верно примерно 8 из 10, а на трудном экзамене, где чувство часто только угадывается, 7 из 10. Хуже всего с удивлением, насмешкой и иронией. Изредка на грустной фразе мелькает улыбка. Программа понимает только слова, а не интонацию, и не слышит, что говорит человек.
+**This part is not finished.** On new phrases it is right about 8 times out of 10. On a hard exam, where the feeling is often only hinted at, it is right 7 times out of 10. Surprise, teasing and irony are the weakest. Once in a while a smile slips through on a sad phrase. The program understands words only, not tone of voice, and it does not hear what you say.
 
-Подробно, с числами и примерами ошибок: [docs/feelings.md](docs/feelings.md). Там же написано, как доучить сеть своими фразами.
+The details, with numbers and examples of mistakes, are in [docs/feelings.md](docs/feelings.md). It also explains how to retrain the network with your own phrases.
 
-## Свой персонаж
+## Your own character
 
-В проекте лежит простой образец, чтобы всё работало сразу. Его можно заменить своим рисунком: нарисованным руками или сделанным нейросетью.
+The project comes with a simple sample so that everything works right away. You can replace it with your own picture, drawn by hand or made by an AI.
 
-1. Подгоните рисунок под [шаблон](docs/template.png).
-2. Разрежьте его на слои: волосы, лицо без рта, глаза, ресницы, брови, одежда.
-3. Положите слои в папку `character` и запустите `python tools/pack.py`.
+1. Fit the picture to the [template](docs/template.png).
+2. Cut it into layers: hair, a face without a mouth, eyes, lashes, brows, clothes.
+3. Put the layers into the `character` folder and run `python tools/pack.py`.
 
-Двигает персонажа программа. Разрезать рисунок и дорисовать спрятанное может ИИ, и тогда результат зависит от модели и от точности слоёв. Как правильно рисовать, какие слои нужны, что делать с ошибками и какую просьбу дать ИИ: [docs/character.md](docs/character.md).
+The program does the moving. An AI can cut the picture into layers and paint in what was hidden, but then the result depends on the model and on how accurate the layers are. How to draw it properly, which layers you need, how to fix mistakes, and what to ask an AI for: [docs/character.md](docs/character.md).
 
-## Что можно поменять
+## What you can change
 
-| Что | Как |
+| What | How |
 |---|---|
-| **Персонаж** | заменить картинки: [docs/character.md](docs/character.md) |
-| **Собеседник** | другой помощник, программа для звонков или свой ИИ: [Не только ChatGPT](#не-только-chatgpt) |
-| **Характер** | сила улыбки, бровей, кивков и длительность чувств: таблица `MOODS` в `ui/talk.js` |
-| **Понимание чувств** | добавить свои фразы и переучить: [docs/feelings.md](docs/feelings.md#как-доучить) |
-| **Назначение** | сделать, например, приложение для витуберов: [чего не хватает](docs/how-it-works.md#приложение-для-витуберов) |
+| **The character** | replace the pictures: [docs/character.md](docs/character.md) |
+| **Who it speaks for** | another assistant, a calling app or your own AI: [Not just ChatGPT](#not-just-chatgpt) |
+| **The personality** | how strong the smile, the brows and the nods are and how long a feeling lasts: the `MOODS` table in `ui/talk.js` |
+| **How it understands feelings** | add your own phrases and retrain: [docs/feelings.md](docs/feelings.md#how-to-retrain-it) |
+| **The language** | another speech model and other phrases: [docs/how-it-works.md](docs/how-it-works.md#another-language) |
+| **The purpose** | for example, make a VTuber app: [what is missing](docs/how-it-works.md#a-vtuber-app) |
 
-## Что не сделано и что можно добавить
+## What is missing and what you could add
 
-**Эмоции**
-- [ ] понимать интонацию, а не только слова;
-- [ ] лучше узнавать иронию, удивление и грусть без грустных слов;
-- [ ] учитывать, что говорит человек;
-- [ ] больше выражений: злость, страх, смущение, усталость;
-- [ ] проверить точность на многих голосах: пока числа есть только для учебного голоса Windows.
+**Emotions**
+- [ ] understand tone of voice, not just words;
+- [ ] get better at irony, surprise, and sadness without sad words;
+- [ ] take into account what the person says;
+- [ ] more expressions: anger, fear, embarrassment, tiredness;
+- [ ] measure the accuracy on many voices: so far the numbers come from a Windows training voice only.
 
-**Персонаж**
-- [ ] руки и жесты, сейчас двигаются голова, лицо, волосы и немного тело;
-- [ ] смена одежды и персонажа из меню, без новой сборки;
-- [ ] любые пропорции лица: сейчас рисунок нужно подгонять под шаблон;
-- [ ] автоматическая нарезка рисунка на слои.
+**Character**
+- [ ] arms and gestures: for now the head, the face, the hair and a little of the body move;
+- [ ] change clothes or the character from the menu, without rebuilding;
+- [ ] any face proportions: for now the picture has to fit the template;
+- [ ] cut a picture into layers automatically.
 
-**Программа**
-- [ ] выбор программы для звука в меню, а не в коде;
-- [ ] проверить с другими голосовыми помощниками, пока это сделано только с ChatGPT;
-- [ ] собеседники, которые говорят, но не включают микрофон;
-- [ ] другие языки, кроме русского;
-- [ ] камера и микрофон для витуберов, вывод в OBS;
-- [ ] установщик, автозапуск, подпись программы;
-- [ ] Windows 10, macOS и Linux: не проверялись, для macOS и Linux звук и окно придётся писать заново.
+**Program**
+- [ ] choose the app to listen to in the menu, not in the code;
+- [ ] test it with other voice assistants, so far only ChatGPT has been tested;
+- [ ] support assistants that speak without turning the microphone on;
+- [ ] languages other than Russian for emotions;
+- [ ] a camera and a microphone for VTubers, output to OBS;
+- [ ] an installer, start with Windows, a signed program;
+- [ ] Windows 10, macOS and Linux have not been tested; on macOS and Linux the sound and the window would have to be written from scratch.
 
-**Известные ограничения**
-- За час непрерывного разговора программа не проверялась.
-- Если звук идёт из колонок, микрофон может слышать помощника, и аватар иногда ошибётся, кто говорит.
-- С беспроводными наушниками губы могут чуть расходиться с голосом, это настраивается в меню.
+**Known limits**
+- It has not been tested in a call that lasts an hour or more.
+- If the sound comes from speakers, the microphone may hear the assistant, and the avatar will sometimes be wrong about who is speaking.
+- With wireless headphones the lips may be slightly off. You can adjust this in the menu.
 
-## Что дальше
+## What comes next
 
-В ближайшее время доработок не планируется. Если проект окажется нужен и появятся вопросы, идеи и отзывы, работа может продолжиться.
+No further work is planned in the near future. If the project turns out to be useful and there are questions, ideas and feedback, work may continue.
 
-- Вопрос, ошибка или идея — во вкладку [Issues](../../issues).
-- Сделали лучше? Присылайте изменения через [Pull requests](../../pulls) или развивайте свою копию, лицензия это разрешает.
-- Нарисовали своего персонажа или связали с другим ИИ? Расскажите в Issues, это поможет понять, что доделывать первым.
+- A question, a bug or an idea goes to [Issues](../../issues), in English or in Russian.
+- Made it better? Send your changes as a [pull request](../../pulls) or develop your own copy, the license allows it.
+- Drew your own character or connected another AI? Tell us in Issues, it helps to see what should be finished first.
 
-## Приватность
+## Privacy
 
-- Звук, слова и чувства не записываются на диск и никуда не отправляются. Интернет аватару не нужен.
-- Программа слышит звук только одного приложения. С микрофона она берёт лишь уровень громкости, чтобы понять, что говорите вы.
-- На диск сохраняются настройки окна и служебные файлы браузерного движка, всё в папке `data` рядом с программой.
-- Окно рисует WebView2, часть Windows. Он работает по правилам Microsoft.
+- Sound, words and feelings are not saved to disk and not sent anywhere. The avatar does not need the internet.
+- The program hears the sound of one app only. From the microphone it takes just the volume level, to know when you are speaking.
+- It saves the window settings and the browser engine's own files, all in the `data` folder next to the program.
+- The window is drawn by WebView2, a part of Windows. It follows Microsoft's rules.
 
-ChatGPT или другой ваш помощник работает по своим правилам, аватар их не меняет.
+ChatGPT, or whichever assistant you use, follows its own rules, and the avatar does not change them.
 
-## Для тех, кто собирает сам
+## Building it yourself
 
-Программа написана на Rust (Tauri 2) и JavaScript (WebGL2), инструменты — на Python. Понадобятся Rust, папка `vosk` из архива и одна команда:
+The program is written in Rust (Tauri 2) and JavaScript (WebGL2), the tools are in Python. You need Rust, the `vosk` folder from the archive and one command:
 
 ```powershell
 cargo build --release
 ```
 
-Устройство, сборка, подключение другой программы и проверки: [docs/how-it-works.md](docs/how-it-works.md).
+How it is built inside, how to connect another app and how to run the tests: [docs/how-it-works.md](docs/how-it-works.md).
 
-Нагрузка на ноутбуке с 8 ГБ памяти и встроенной видеокартой: в покое около 130 МБ памяти и 2% процессора, в разговоре около 400 МБ и 5%.
+On a laptop with 8 GB of memory and integrated graphics it takes about 130 MB of memory and 2% of the CPU at rest, and about 400 MB and 5% during a conversation.
 
-## Лицензия
+## License
 
-Код, образец персонажа и учебные фразы — [MIT](LICENSE): можно использовать, менять и распространять, в том числе за деньги. Чужие части и их условия перечислены в [THIRD-PARTY.md](THIRD-PARTY.md).
+The code, the sample character and the training phrases are under the [MIT License](LICENSE): use, change and share them, commercially too. Third-party parts and their terms are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
-Проект сделан человеком вместе с ИИ-помощниками. С OpenAI он не связан.
+This project was made by a person together with AI assistants. It is not affiliated with OpenAI.

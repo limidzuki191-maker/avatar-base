@@ -1,12 +1,12 @@
-# Показывает, как персонаж выглядит с каждым чувством, когда моргает и говорит: python tools/faces.py лист.png
-# Считает то же, что программа: ui/life.js, talk.js, rig.js. Удобно, чтобы проверить своего персонажа без сборки.
+# Shows how the character looks with each feeling, blinking and speaking: python tools/faces.py sheet.png
+# Runs the same code as the program: ui/life.js, talk.js, rig.js. Handy for checking your own character without a build.
 import sys
 from io import BytesIO
 from PIL import Image, ImageDraw, ImageFont
 from page import run
 
-FACES = {"rest": "Покой", "blink": "Моргает", "voice": "Говорит", "joy": "Радость",
-         "care": "Сочувствие", "wow": "Удивление", "sly": "Насмешка", "doubt": "Сомнение"}
+FACES = {"rest": "Rest", "blink": "Blinking", "voice": "Speaking", "joy": "Joy",
+         "care": "Sympathy", "wow": "Surprise", "sly": "Teasing", "doubt": "Doubt"}
 SCRIPT = """
   const { Rig } = await import('/rig.js'), { Life } = await import('/life.js');
   const canvas = document.createElement('canvas');

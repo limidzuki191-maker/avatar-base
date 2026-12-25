@@ -1,3 +1,4 @@
+# the same line endings on every computer
 * text=auto eol=lf
 *.ps1 text eol=crlf
 *.png binary

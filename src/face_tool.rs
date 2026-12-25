@@ -1,4 +1,4 @@
-//! face.exe: подключение, через которое помощник меняет лицо аватара. Всё в face.rs.
+//! face.exe: the connector the assistant uses to change the avatar's face. Everything is in face.rs.
 
 mod face;
 

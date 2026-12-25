@@ -1,6 +1,6 @@
-# Проверка чувства по словам от начала до конца: голос Windows читает phrases.json в файлы (вслух ничего не звучит),
-# слушатель «avatar.exe --words» распознаёт и оценивает фразу сетью, ui/feel.js решает. Запуск: hear.py [закрытые | открытые | черновые]
-# В phrases.json: набор, вид, чувство, текст. По «закрытым» фразам правила не настраивали: это честная оценка. Не подгонять под них!
+# End-to-end test of feelings from words: a Windows voice reads phrases.json into files (nothing plays aloud),
+# the "avatar.exe --words" listener recognizes and scores each phrase, ui/feel.js decides. Usage: hear.py [closed | open | draft]
+# phrases.json rows: set, kind, feeling, text. No rule was tuned on the closed phrases, so they give an honest score. Don't fit to them!
 import json
 import subprocess
 import sys
@@ -13,14 +13,13 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import teach
 
-EXE = teach.APP / "target/release/avatar.exe"                 # рядом нужна папка vosk или ссылка на неё
-NAMES = dict(радость="joy", сочувствие="care", удивление="wow", насмешка="sly", сомнение="doubt", спокойно="calm")
+EXE = teach.APP / "target/release/avatar.exe"                 # needs the vosk folder, or a link to it, next to it
 FEEL = """import { MOODS, Talk } from %s; let s = ''; for await (const c of process.stdin) s += c;
 console.log(JSON.stringify(JSON.parse(s).map((all) => { const talk = new Talk(Math.random); for (const [t, z, end] of all) talk.hear(t, z, end); return -talk.at.mood >= MOODS[talk.mood].hold * talk.force ? 'calm' : talk.mood; })));"""
 
 
 def hear(folder, numbers):
-    """Одна длинная запись из фраз с тремя секундами тишины; по времени строк видно, какая фраза звучала."""
+    """One long recording of phrases with three seconds of silence between; line timestamps show which phrase was playing."""
     audio, ends = b"", []
     for i in numbers:
         audio += (folder / f"{i}.raw").read_bytes() + bytes(96000)
@@ -45,24 +44,23 @@ def main():
         (t / "speak.ps1").write_text(teach.SPEAK + "\n".join(calls), "utf-8-sig")
         subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(t / "speak.ps1")], check=True)
         heard = {}
-        with ThreadPoolExecutor(3) as pool:                # три слушателя: каждому около 200 МБ памяти
+        with ThreadPoolExecutor(3) as pool:                # three listeners, about 200 MB of memory each
             for part in pool.map(lambda k: hear(t, list(range(k, len(rows), 3))), range(3)):
                 heard.update(part)
     script = FEEL % json.dumps((teach.APP / "ui/talk.js").as_uri())
     got = json.loads(subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps([heard[i] for i in range(len(rows))]), capture_output=True, text=True, encoding="utf-8", check=True).stdout)
     count = {}
     for (kind, how, feel, _), g in zip(rows, got):
-        want = NAMES[feel]
         c = count.setdefault((kind, how), Counter())
-        c["всего"] += 1
-        c["верно" if g == want else "остался спокойным" if g == "calm" else "другое чувство"] += 1
-        c["улыбка на грустном"] += want == "care" and g in ("joy", "sly")
+        c["total"] += 1
+        c["correct" if g == feel else "stayed calm" if g == "calm" else "other feeling"] += 1
+        c["smiled at a sad phrase"] += feel == "care" and g in ("joy", "sly")
     for (kind, how), c in count.items():
-        print(f"{kind}, {how}: верно {c['верно']} из {c['всего']} ({c['верно'] / c['всего']:.0%}), остался спокойным {c['остался спокойным']}, "
-              f"другое чувство {c['другое чувство']}, улыбка на грустном {c['улыбка на грустном']}")
-    # одна улыбка на грустном известна и описана в docs/feelings.md; больше — значит стало хуже
-    assert sum(c["улыбка на грустном"] for c in count.values()) <= 1, "улыбается, когда помощник говорит о грустном"
-    assert sum(c["верно"] for c in count.values()) > .65 * len(rows), "чувства угадываются хуже прежнего"
+        print(f"{kind}, {how}: correct {c['correct']} of {c['total']} ({c['correct'] / c['total']:.0%}), stayed calm {c['stayed calm']}, "
+              f"other feeling {c['other feeling']}, smiled at a sad phrase {c['smiled at a sad phrase']}")
+    # one smile at a sad phrase is known and described in docs/feelings.md; more means things got worse
+    assert sum(c["smiled at a sad phrase"] for c in count.values()) <= 1, "smiles while the assistant talks about something sad"
+    assert sum(c["correct"] for c in count.values()) > .65 * len(rows), "feelings are guessed worse than before"
 
 
 if __name__ == "__main__":

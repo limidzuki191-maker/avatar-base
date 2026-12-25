@@ -1,11 +1,11 @@
-// Живое поведение аватара: куда смотрит, когда моргает, как за головой идут тело, волосы, лента и серьги.
-// Пружины и физика считаются на ходу. Проверка: tools/life.test.mjs.
+// The avatar's idle life: where it looks, when it blinks, how body, hair, ribbon and earrings follow the head.
+// Springs and physics are computed on the fly. Test: tools/life.test.mjs.
 
 import { Talk } from './talk.js';
 
 const DT = 1 / 120, RAD = Math.PI / 180;
-const EYES = { x: 547, y: 333 }, FAR = 900;                // глаза на рисунке и «расстояние» до экрана в тех же точках
-const BLINK = [0, .35, .85, 1, 1, .92, .68, .4, .19, .06, 0];   // закрывается быстро, открывается мягко; шаг 1/30 с
+const EYES = { x: 547, y: 333 }, FAR = 900;                // eyes in the drawing and the "distance" to the screen, same units
+const BLINK = [0, .35, .85, 1, 1, .92, .68, .4, .19, .06, 0];   // closes fast, opens softly; 1/30 s steps
 const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 
 class Spring {
@@ -21,7 +21,7 @@ class Spring {
   }
 }
 
-// Три узла пряди: чем ниже узел, тем мягче и тем позже он отвечает на движение головы.
+// Three nodes of a strand: the lower the node, the softer and later it reacts to head motion.
 class Chain {
   constructor(hz, damping, gain, limit) {
     this.nodes = [1.35, 1.1, .9].map((f) => new Spring(hz * f, damping));
@@ -54,28 +54,28 @@ export class Life {
       back: Array.from({ length: 6 }, () => [0, 0, 0]), front: Array.from({ length: 3 }, () => [0, 0, 0]), tail: [0, 0, 0],
     };
     this.mouse = null;
-    this.moved = -99;                                      // когда мышь двигалась в последний раз
-    this.aim = [0, 0];                                     // куда смотрят глаза: вбок и вниз, градусы
-    this.goal = [0, 0];                                    // куда решила повернуться голова
-    this.head = [0, 0];                                    // то же, но с запаздыванием
-    this.dart = [0, 0];                                    // мелкие скачки глаз
+    this.moved = -99;                                      // when the mouse last moved
+    this.aim = [0, 0];                                     // where the eyes look: sideways and down, degrees
+    this.goal = [0, 0];                                    // where the head decided to turn
+    this.head = [0, 0];                                    // the same, but lagging
+    this.dart = [0, 0];                                    // tiny eye darts
     this.mood = 'user';                                    // mouse | user | aside
     this.tilt = this.lift = 0;
     this.next = { look: 1, dart: 1, tilt: 3, brow: 14, blink: 1.6, lift: 0 };
     this.blinked = this.said = -9;
     this.voice = [0, 0, 0];
     this.talk = new Talk(random);
-    this.sly = 0;                                          // хитрая бровь в покое, изредка
+    this.sly = 0;                                          // a sly eyebrow at rest, now and then
   }
 
-  // Форма рта от голоса: открытие, ширина, громкость (src/voice.rs).
+  // Mouth shape from the voice: open, width, loudness (src/voice.rs).
   say(v) {
     this.voice = v;
     this.said = this.t;
     this.talk.voice(v);
   }
 
-  // Голова и глаза почти стоят: окно может рисовать реже.
+  // Head and eyes are nearly still: the window can redraw less often.
   get calm() {
     const { yaw, pitch, roll, gx, gy } = this.s;
     return !this.p.blink && this.p.mouth.open < .02 && Math.abs(yaw.vel) + Math.abs(pitch.vel) + Math.abs(roll.vel) + Math.abs(this.s.nod.vel) < 3 && Math.abs(gx.vel) + Math.abs(gy.vel) < .8;
@@ -85,12 +85,12 @@ export class Life {
 
   wave(cycles, phase = 0) { return Math.sin(2 * Math.PI * cycles * this.t / 10 + phase); }
 
-  // look — мышь в координатах рисунка или null. Возвращает величины для Rig.draw.
+  // look is the mouse in drawing coordinates, or null. Returns the values for Rig.draw.
   step(dt, look) {
     if (look && (!this.mouse || Math.hypot(look.x - this.mouse.x, look.y - this.mouse.y) > 6)) {
       if (this.mouse) {
         this.moved = this.t;
-        if (this.mood !== 'mouse') this.next.look = Math.min(this.next.look, this.t + this.between(.12, .35));   // замечает не мгновенно
+        if (this.mood !== 'mouse') this.next.look = Math.min(this.next.look, this.t + this.between(.12, .35));   // doesn't notice instantly
       }
       this.mouse = { x: look.x, y: look.y };
     }
@@ -104,7 +104,7 @@ export class Life {
       this.mood = 'mouse';
       this.aim = [Math.atan2(mouse.x - EYES.x, FAR) / RAD, Math.atan2(mouse.y - EYES.y, FAR) / RAD];
       next.look = t + this.between(.1, .25);
-      if (before !== 'mouse' && this.random() < .5) { this.lift = this.between(.3, .6); next.lift = t + .5; }   // заметил
+      if (before !== 'mouse' && this.random() < .5) { this.lift = this.between(.3, .6); next.lift = t + .5; }   // noticed
     } else if (before === 'user' && this.random() < .45) {
       this.mood = 'aside';
       this.aim = [this.between(12, 28) * (this.random() < .5 ? -1 : 1), this.between(-10, 8)];
@@ -116,14 +116,14 @@ export class Life {
     }
     const shift = Math.hypot(this.aim[0] - was[0], this.aim[1] - was[1]);
     if (shift > 14 && t - this.blinked > 1.2 && this.random() < .4) next.blink = t;
-    // за мелкими движениями мыши идут только глаза, голова остаётся спокойной
+    // only the eyes follow small mouse moves; the head stays calm
     if (this.mood !== 'mouse' || Math.hypot(this.aim[0] - this.goal[0], this.aim[1] - this.goal[1]) > 5) this.goal = this.aim;
   }
 
   tick() {
     this.t += DT;
     const { t, s, p, next } = this, q = this.talk.tick(DT);
-    if (q.busy) {                                          // разговор важнее мыши: смотрит на человека
+    if (q.busy) {                                          // talking beats the mouse: look at the person
       if (this.mood !== 'talk') { this.mood = 'talk'; next.look = 0; }
       this.aim = this.goal = q.gaze;
     } else if (t >= next.look) this.choose();
@@ -134,16 +134,16 @@ export class Life {
     if (q.blink && t - this.blinked > 1) next.blink = t;
     if (t >= next.blink) {
       this.blinked = t;
-      next.blink = t + (this.random() < .12 ? .42 : clamp(2.2 - 2.4 * Math.log(1 - this.random()), 2.2, 7) * (q.state === 'listen' ? 1.3 : 1));   // изредка дважды подряд
+      next.blink = t + (this.random() < .12 ? .42 : clamp(2.2 - 2.4 * Math.log(1 - this.random()), 2.2, 7) * (q.state === 'listen' ? 1.3 : 1));   // now and then twice in a row
     }
 
-    const lazy = q.busy ? .26 : .16;                       // в разговоре голова неторопливая
+    const lazy = q.busy ? .26 : .16;                       // the head is unhurried during a conversation
     for (const i of [0, 1]) this.head[i] += (this.goal[i] - this.head[i]) * (1 - Math.exp(-DT / lazy));
-    const side = 17 * Math.tanh(this.head[0] / 38) + (q.busy ? q.turn : 0), eyes = q.busy ? 1.7 : 1;   // в разговоре глаза уходят в сторону дальше головы
+    const side = 17 * Math.tanh(this.head[0] / 38) + (q.busy ? q.turn : 0), eyes = q.busy ? 1.7 : 1;   // in a conversation the eyes go aside farther than the head
     p.yaw = clamp(s.yaw.to(side) + .7 * this.wave(3, 1) + .35 * this.wave(7), -20, 20);
     p.pitch = clamp(s.pitch.to(8 * Math.tanh(this.head[1] / 35) + q.lean) + s.nod.to(q.nod) + .5 * this.wave(2, 2) + .5 * this.wave(3), -10, 10);
     p.roll = clamp(s.roll.to(side * .2 + (q.busy ? q.tilt : this.tilt)) + .4 * this.wave(2), -6, 6);
-    // глаза добирают то, на что ещё не повернулась голова, поэтому взгляд не плавает вместе с ней
+    // the eyes cover what the head hasn't turned to yet, so the gaze doesn't drift with it
     p.gx = s.gx.to(.95 * eyes ** .5 * Math.tanh((this.aim[0] * eyes - p.yaw * 1.9) / 35) * q.far + this.dart[0]);
     p.gy = s.gy.to(.9 * eyes ** .5 * Math.tanh((this.aim[1] * eyes - p.pitch * 2.2) / 30) * q.far + this.dart[1]);
     const own = q.busy ? 0 : 1;
@@ -153,10 +153,10 @@ export class Life {
     p.sad = s.sad.to(q.sad);
     p.vivid = clamp(s.vivid.to(q.vivid), 0, 1);
     p.awake = clamp(s.awake.to(q.busy ? q.awake : Math.max(q.awake, this.lift)), -1, 1.5);
-    p.mouth.smile = s.smile.to(q.busy ? q.smile : Math.max(q.smile, this.lift * .5 + this.sly * .3));   // в разговоре уголки могут идти и вниз
+    p.mouth.smile = s.smile.to(q.busy ? q.smile : Math.max(q.smile, this.lift * .5 + this.sly * .3));   // in a conversation the corners can go down too
     p.mouth.smirk = s.smirk.to(q.busy ? q.smirk : this.sly * .7);
-    const [open, wide, loud] = t - this.said < .25 ? this.voice : [0, 0, 0];   // голос оборвался: рот закрывается сам
-    p.mouth.open = clamp(s.open.to(Math.max(open * (.7 + .4 * loud), loud < .1 ? q.round * .35 : 0)), 0, 1);   // от удивления рот приоткрыт и в паузе
+    const [open, wide, loud] = t - this.said < .25 ? this.voice : [0, 0, 0];   // the voice cut out: the mouth closes by itself
+    p.mouth.open = clamp(s.open.to(Math.max(open * (.7 + .4 * loud), loud < .1 ? q.round * .35 : 0)), 0, 1);   // surprise keeps the mouth open even in a pause
     p.mouth.wide = clamp(s.wide.to(wide * 1.4 - q.press * .25 - q.round * .8), -1, 1);
     p.breath = this.wave(3, -1.2);
     const f = (t - this.blinked) * 30, i = Math.floor(f);
@@ -164,7 +164,7 @@ export class Life {
     this.physics(p.yaw, p.pitch, p.roll);
   }
 
-  // Всё, что идёт за головой: тело тяжелее и позже, волосы и лента на пружинах, серьги висят отвесно.
+  // Everything that follows the head: the body is heavier and later, hair and ribbon on springs, earrings hang plumb.
   physics(yaw, pitch, roll) {
     const { p, s } = this, a = roll * RAD;
     p.body_yaw = s.body_yaw.to(yaw * .5);

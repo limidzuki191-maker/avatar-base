@@ -1,4 +1,4 @@
-// Соединяет рисование (rig.js), поведение (life.js) и окно (src/main.rs). Без окна работает и в обычном браузере.
+// Connects drawing (rig.js), behavior (life.js) and the window (src/main.rs). Also works in a plain browser without the window.
 import { Rig } from './rig.js';
 import { Life } from './life.js';
 
@@ -11,7 +11,7 @@ let rig, view = VIEWS.bust, mouse = null, over = false, dragging = false, hidden
 function frame(now) {
   if (hidden) return;
   requestAnimationFrame(frame);
-  if (now - last < (life.calm ? 30 : 12)) return;          // в покое 30 кадров в секунду, в движении 60
+  if (now - last < (life.calm ? 30 : 12)) return;          // 30 fps at rest, 60 in motion
   const w = Math.round(innerWidth * devicePixelRatio), h = Math.round(innerHeight * devicePixelRatio);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   rig.draw(life.step((now - last) / 1000, mouse && { x: view.x + mouse[0] / innerWidth * view.w, y: view.y + mouse[1] / innerHeight * view.h }), view);
@@ -19,7 +19,7 @@ function frame(now) {
   if (mouse) touch();
 }
 
-// Мышь на самом аватаре или рядом? Рядом клики должны проходить в программы под ней.
+// Is the mouse on the avatar itself or just near it? Nearby clicks must pass through to apps underneath.
 function touch() {
   const [x, y] = mouse, k = canvas.width / innerWidth, gl = rig.gl;
   let now = false;
@@ -39,7 +39,7 @@ canvas.onpointerdown = (e) => { if (e.button === 0) { canvas.setPointerCapture(e
 canvas.onpointerup = canvas.onpointercancel = () => drag(false);
 canvas.ondblclick = () => call('chat');
 oncontextmenu = (e) => { e.preventDefault(); call('menu'); };
-// видеокарта сбросилась (сон, драйвер): проще всего начать заново
+// the GPU reset (sleep, driver): easiest to start over
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); hidden = true; setTimeout(() => location.reload(), 1500); });
 
 function start() {
@@ -51,7 +51,7 @@ try {
   rig = await Rig.load(canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power' }), './');
   start();
 } catch (e) {
-  document.body.textContent = 'Аватар не смог нарисоваться: ' + e.message;
+  document.body.textContent = 'The avatar could not be drawn: ' + e.message;
 }
 if (tauri) {
   const to = new tauri.Channel();
@@ -62,8 +62,8 @@ if (tauri) {
     if ('call' in m) life.talk.call(m.call);
     if ('u' in m) life.talk.user(m.u);
     if ('said' in m) life.talk.hear(m.said, m.z, m.end);
-    if ('feel' in m) { life.talk.show(m.feel); call('shown', { hidden }); }   // подтверждение для того, кто прислал знак
+    if ('feel' in m) { life.talk.show(m.feel); call('shown', { hidden }); }   // acknowledgment for whoever sent the sign
     if ('hidden' in m && hidden !== m.hidden) { hidden = m.hidden; if (!hidden) start(); }
   };
-  requestAnimationFrame(() => requestAnimationFrame(() => call('ready', { to })));   // окно показываем уже с рисунком
+  requestAnimationFrame(() => requestAnimationFrame(() => call('ready', { to })));   // show the window only once it's drawn
 } else onmousemove = (e) => { mouse = [e.clientX, e.clientY]; };

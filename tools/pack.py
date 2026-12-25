@@ -1,5 +1,5 @@
-# Ставит персонажа в программу: character/*.png (слои на общем холсте 1080×1440) → ui/layers, ui/rig.json, icons/icon.ico.
-# Как рисовать слои: docs/character.md. После запуска программу надо собрать заново.
+# Puts the character into the program: character/*.png (layers on a shared 1080×1440 canvas) → ui/layers, ui/rig.json, icons/icon.ico.
+# How to draw the layers: docs/character.md. Rebuild the program after running this.
 import io
 import json
 import struct
@@ -10,9 +10,9 @@ from PIL import Image, ImageDraw
 APP = Path(__file__).resolve().parent.parent
 W, H = 1080, 1440
 ORDER = ("back_hair", "neck", "body", "ribbon", "locks", "ears-r", "ears-l", "earring-r", "earring-l", "face", "hair_shadow",
-         "eyewhite-r", "irides-r", "eyewhite-l", "irides-l", "eyelash-r", "eyelash-l", "eyebrow-r", "eyebrow-l", "front_hair")   # снизу вверх
+         "eyewhite-r", "irides-r", "eyewhite-l", "irides-l", "eyelash-r", "eyelash-l", "eyebrow-r", "eyebrow-l", "front_hair")   # bottom to top
 MAY_SKIP = {"back_hair", "neck", "body", "ribbon", "locks", "ears-r", "ears-l", "earring-r", "earring-l", "hair_shadow"}
-EYES = {"r": (468, 336), "l": (632, 336)}                  # здесь программа ждёт глаза
+EYES = {"r": (468, 336), "l": (632, 336)}                  # where the program expects the eyes
 CHIN = 527
 
 
@@ -22,17 +22,17 @@ def load():
         file = APP / f"character/{name}.png"
         if not file.exists():
             if name not in MAY_SKIP:
-                wrong.append(f"нет слоя {name}.png, без него лицо не оживёт")
+                wrong.append(f"missing layer {name}.png; the face cannot come alive without it")
             continue
         image = Image.open(file).convert("RGBA")
         if image.size != (W, H):
-            wrong.append(f"{name}.png размером {image.width}×{image.height}, а нужен весь холст {W}×{H}")
+            wrong.append(f"{name}.png is {image.width}×{image.height}, but it must be the full {W}×{H} canvas")
         elif image.getchannel("A").getextrema()[1] > 8:
             layers[name] = np.asarray(image)
         elif name not in MAY_SKIP:
-            wrong.append(f"{name}.png пустой")
+            wrong.append(f"{name}.png is empty")
     if wrong:
-        raise SystemExit("Персонаж не готов:\n- " + "\n- ".join(wrong))
+        raise SystemExit("The character is not ready:\n- " + "\n- ".join(wrong))
     return layers
 
 
@@ -42,20 +42,20 @@ def box(a):
 
 
 def eye(side, white, lash):
-    """Кривые века по рисунку белка и ресниц: по ним глаз моргает, щурится и раскрывается. t = (x − середина глаза) / 40."""
+    """Eyelid curves from the eye white and lash drawings; they drive blinking, squinting and widening. t = (x − eye center) / 40."""
     solid = white[..., 3] > 128
     xs = np.nonzero(solid.sum(0) > 2)[0]
     if not len(xs):
-        raise SystemExit(f"eyewhite-{side}: белок глаза слишком прозрачный или маленький")
+        raise SystemExit(f"eyewhite-{side}: the eye white is too transparent or too small")
     c = (xs[0] + xs[-1]) / 2
     t = lambda x: (np.asarray(x) - c) / 40
     up = np.polyfit(t(xs), solid[:, xs].argmax(0), 3)
     low = np.polyfit(t(xs), H - solid[::-1, xs].argmax(0), 3)
     x0, _, x1, _ = box(lash)
-    found = []                                             # столбец, низ и верх линии ресниц, просвет под складкой века
+    found = []                                             # column, bottom and top of the lash line, gap under the eyelid crease
     for x in range(max(xs[0], x0), min(xs[-1] + 1, x1)):
         a, b = np.polyval(up, t(x)), np.polyval(low, t(x))
-        if b - a < 12:                                     # в уголках верхняя и нижняя линии слиты
+        if b - a < 12:                                     # upper and lower lines merge at the corners
             continue
         ys = np.nonzero(lash[:, x, 3] > 128)[0]
         ys = ys[ys < (a + b) / 2]
@@ -63,10 +63,10 @@ def eye(side, white, lash):
         if len(runs[-1]) >= 4:
             found.append((x, runs[-1][-1] + 1, runs[-1][0], (runs[-2][-1] + runs[-1][0]) / 2 if len(runs) > 1 else runs[-1][0] - 5))
     if len(found) < 12:
-        raise SystemExit(f"eyelash-{side}: не вижу линии верхних ресниц. Она должна лежать по верхнему краю белка и быть не тоньше 4 точек")
+        raise SystemExit(f"eyelash-{side}: no upper lash line found. It must follow the top edge of the eye white and be at least 4 pixels thick")
     x, bottom, top, gap = map(np.array, zip(*found))
     edge, upper, fold = (np.polyfit(t(x), v, 2) for v in (bottom, top, gap))
-    # закрытое веко: пологая дуга по нижнему веку, внешний уголок опускается вместе с ней
+    # closed lid: a shallow arc along the lower lid; the outer corner drops with it
     a, b = np.polyval(edge, t(x[0])), np.polyval(edge, t(x[-1]))
     outer, inner = (a, b) if side == "r" else (b, a)
     outer = (outer + inner) / 2 + 3
@@ -77,7 +77,7 @@ def eye(side, white, lash):
 
 
 def volume():
-    """Объём головы по высоте: у глаз полный, к шее и макушке сходит. Через каждые 16 точек."""
+    """Head volume by height: full at the eyes, fading toward the neck and crown. One value every 16 pixels."""
     v = np.interp(np.arange(-40, H + 41), [30, 120, 250, 420, 525, 600, 700, 800], [.45, .75, 1, 1, .92, .5, .2, .1])
     return [round(float(x), 5) for x in np.convolve(v, np.ones(61) / 61, "same")[40:-40][::16]]
 
@@ -97,7 +97,7 @@ def icon(layers):
     back.save(buf, "ICO", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 256)], bitmap_format="bmp")
     b = bytearray(buf.getvalue())
     n = struct.unpack_from("<H", b, 4)[0]
-    rows = sorted((bytes(b[6 + 16 * i:22 + 16 * i]) for i in range(n)), key=lambda r: r[0] != 64)   # Tauri берёт первую запись: пусть будет крупная
+    rows = sorted((bytes(b[6 + 16 * i:22 + 16 * i]) for i in range(n)), key=lambda r: r[0] != 64)   # Tauri takes the first entry, so make it a large one
     b[6:6 + 16 * n] = b"".join(rows)
     (APP / "icons").mkdir(exist_ok=True)
     (APP / "icons/icon.ico").write_bytes(b)
@@ -114,19 +114,19 @@ def main():
     for name, a in layers.items():
         x0, y0, x1, y1 = boxes[name]
         c = np.pad(a[y0:y1, x0:x1], ((1, 1), (1, 1), (0, 0)))
-        if y1 == H:                                        # у нижнего края кадра не подмешивать прозрачность
+        if y1 == H:                                        # don't blend in transparency at the bottom edge of the frame
             c[-1] = c[-2]
         Image.fromarray(c).save(out / f"{name}.png", optimize=True)
     data = dict(order=list(layers), layers=boxes, fy=volume(), eyes=eyes)
     (APP / "ui/rig.json").write_text(json.dumps(data), "utf-8")
     icon(layers)
-    print(f"Готово: слоёв {len(layers)}, {sum(p.stat().st_size for p in out.glob('*.png')) // 1024} КБ. Теперь соберите программу: cargo build --release")
+    print(f"Done: {len(layers)} layers, {sum(p.stat().st_size for p in out.glob('*.png')) // 1024} KB. Now build the program: cargo build --release")
     for s, (x, y) in EYES.items():
         x0, y0, x1, y1 = boxes[f"eyewhite-{s}"]
         if abs((x0 + x1) / 2 - x) > 25 or abs((y0 + y1) / 2 - y) > 25:
-            print(f"Внимание: глаз eyewhite-{s} стоит в ({(x0 + x1) // 2}, {(y0 + y1) // 2}), а программа ждёт около ({x}, {y}).")
+            print(f"Warning: eye eyewhite-{s} is at ({(x0 + x1) // 2}, {(y0 + y1) // 2}), but the program expects about ({x}, {y}).")
     if abs(boxes["face"][3] - CHIN) > 20:
-        print(f"Внимание: подбородок на высоте {boxes['face'][3]}, а программа ждёт около {CHIN}: рот может встать не на место.")
+        print(f"Warning: the chin is at height {boxes['face'][3]}, but the program expects about {CHIN}: the mouth may be misplaced.")
 
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ use windows::{
     core::w,
     Win32::{
         Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, POINT, RECT},
+        Globalization::GetUserDefaultUILanguage,
         System::Threading::CreateMutexW,
         UI::{HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
     },
@@ -40,7 +41,7 @@ struct Settings {
     x: Option<f64>,
     size: Size,
     view: Kind,
-    lag: [u64; 2], // на сколько мс задержать губы: по проводу или из колонок, в беспроводных наушниках
+    lag: [u64; 2], // ms to delay the lips: wired or speakers, wireless headphones
 }
 
 impl Default for Settings {
@@ -52,7 +53,7 @@ struct Avatar {
     dir: PathBuf,
     set: Settings,
     hidden: bool,
-    // (мышь минус левый край окна, левый край в начале)
+    // (mouse minus window left edge, left edge at start)
     drag: Option<(i32, i32)>,
     to: Option<Channel<Value>>,
 }
@@ -60,8 +61,12 @@ type Shared = Mutex<Avatar>;
 
 struct Items { sizes: [CheckMenuItem<Wry>; 3], views: [CheckMenuItem<Wry>; 2], toggle: MenuItem<Wry>, menu: Menu<Wry> }
 
-const SIZES: [(&str, &str, Size); 3] = [("s", "Мелкий", Size::S), ("m", "Средний", Size::M), ("l", "Крупный", Size::L)];
-const VIEWS: [(&str, &str, Kind); 2] = [("bust", "По грудь", Kind::Bust), ("waist", "По пояс", Kind::Waist)];
+const SIZES: [(&str, (&str, &str), Size); 3] = [("s", ("Small", "Мелкий"), Size::S), ("m", ("Medium", "Средний"), Size::M), ("l", ("Large", "Крупный"), Size::L)];
+const VIEWS: [(&str, (&str, &str), Kind); 2] = [("bust", ("Head and shoulders", "По грудь"), Kind::Bust), ("waist", ("Waist up", "По пояс"), Kind::Waist)];
+
+fn tr(en: &'static str, ru: &'static str) -> &'static str {
+    if unsafe { GetUserDefaultUILanguage() } & 0x3ff == 0x19 { ru } else { en }
+}
 
 impl Avatar {
     fn hwnd(&self) -> HWND { HWND(self.hwnd as *mut _) }
@@ -78,7 +83,7 @@ impl Avatar {
         if let Some(to) = &self.to { let _ = to.send(msg); }
     }
 
-    /// Ставит окно низом на панель задач; `right` удерживает правый край.
+    /// Sits the window on the taskbar; `right` keeps the right edge in place.
     fn place(&self, right: Option<i32>) -> i32 {
         let (height, part) = match (self.set.view, self.set.size) {
             (Kind::Bust, Size::S) => (320.0, 997.0),
@@ -96,7 +101,7 @@ impl Avatar {
             .or(self.set.x.map(|x| x as i32))
             .unwrap_or(work.right + (20.0 * s).round() as i32 - w);
         let x = clamp_x(x, w, &work);
-        // ASYNC: поток мыши держит замок и не должен ждать главный поток
+        // ASYNC: the mouse thread holds the lock and must not wait for the main thread
         let _ = unsafe {
             SetWindowPos(self.hwnd(), None, x, work.bottom - h, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS)
         };
@@ -122,12 +127,12 @@ impl Avatar {
         }
     }
 
-    // не window.show(): tao показывает через SW_SHOW и может отнять ввод
+    // not window.show(): tao uses SW_SHOW, which can steal focus
     fn show(&self) {
         let _ = unsafe { ShowWindow(self.hwnd(), if self.hidden { SW_HIDE } else { SW_SHOWNOACTIVATE }) };
     }
 
-    // не set_ignore_cursor_events: tao не знает, что окно показано, и спрятал бы его
+    // not set_ignore_cursor_events: tao doesn't know the window is shown and would hide it
     fn click_through(&self, on: bool) {
         let bits = (WS_EX_TRANSPARENT | WS_EX_LAYERED).0 as isize;
         unsafe {
@@ -145,7 +150,7 @@ fn work_area() -> RECT {
     r
 }
 
-/// Не меньше половины окна остаётся на экране.
+/// At least half of the window stays on screen.
 fn clamp_x(x: i32, w: i32, work: &RECT) -> i32 {
     x.clamp(work.left - w / 2, work.right - w / 2)
 }
@@ -195,7 +200,7 @@ fn mouse_loop(app: AppHandle) {
     }
 }
 
-/// Голос из звонка → форма рта и слова. Поток слуха зовёт нас каждые 10 мс, пока идёт звонок.
+/// Call audio → mouth shape and words. The listener thread calls us every 10 ms during a call.
 fn ear(app: AppHandle) {
     let mut voice = voice::Voice::new();
     let mut queue = VecDeque::new();
@@ -245,10 +250,10 @@ fn ear(app: AppHandle) {
     fake_call(hear);
 }
 
-/// Проверка без звонка: запись 16 кГц, 16 бит, моно идёт в программу в темпе разговора.
+/// Testing without a call: feeds a 16 kHz 16-bit mono recording in at real-time pace.
 #[cfg(feature = "fake-call")]
 fn fake_call(mut hear: impl FnMut(sound::Event) + Send + 'static) {
-    let raw = fs::read(std::env::var("AVATAR_CALL").expect("нет AVATAR_CALL")).expect("нет записи");
+    let raw = fs::read(std::env::var("AVATAR_CALL").expect("AVATAR_CALL is not set")).expect("cannot read the recording");
     thread::spawn(move || {
         thread::sleep(Duration::from_secs(4));
         hear(sound::Event::Call(true));
@@ -292,13 +297,13 @@ fn drag(state: State<Shared>, on: bool) {
     }
 }
 
-// async: всплывающее меню из обработчика WebView2 синхронно открывать нельзя
+// async: a popup menu can't be opened synchronously from a WebView2 handler
 #[tauri::command]
 async fn menu(window: WebviewWindow, items: State<'_, Items>) -> Result<(), String> {
     let me = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
     let before = unsafe { GetForegroundWindow() }.0 as isize;
     let shown = window.popup_menu(&items.menu).map_err(|e| e.to_string());
-    // меню делает аватар активным; возвращаем ввод программе, где работал человек
+    // the menu activates the avatar; give focus back to the app the user was in
     unsafe {
         if GetForegroundWindow().0 as isize == me { let _ = SetForegroundWindow(HWND(before as *mut _)); }
     }
@@ -312,7 +317,7 @@ fn chat() {
         .spawn();
 }
 
-/// Пункт меню или щелчок по значку.
+/// A menu item or a click on the tray icon.
 fn choose(app: &AppHandle, id: &str) {
     if id == "quit" { return app.exit(0); }
     let items = app.state::<Items>();
@@ -341,15 +346,15 @@ fn choose(app: &AppHandle, id: &str) {
         }
         (g.set, g.hidden)
     };
-    // замок уже отпущен: пункты меню переключают отметку сами, возвращаем верную
+    // lock already released: menu items toggle their own check mark, so set it right
     for (item, i) in items.sizes.iter().zip(SIZES) { let _ = item.set_checked(set.size == i.2); }
     for (item, i) in items.views.iter().zip(VIEWS) { let _ = item.set_checked(set.view == i.2); }
-    let _ = items.toggle.set_text(if hidden { "Показать" } else { "Скрыть" });
+    let _ = items.toggle.set_text(if hidden { tr("Show", "Показать") } else { tr("Hide", "Скрыть") });
 }
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let exe = std::env::current_exe()?;
-    let dir = exe.parent().ok_or("нет папки программы")?.join("data");
+    let dir = exe.parent().ok_or("no program folder")?.join("data");
     let _ = fs::create_dir_all(&dir);
     let set: Settings = fs::read(dir.join("settings.json"))
         .ok()
@@ -357,7 +362,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_default();
 
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-        .title("Аватар")
+        .title(tr("Avatar", "Аватар"))
         .data_directory(dir.join("web"))
         .transparent(true)
         .decorations(false)
@@ -371,7 +376,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .build()?;
     let g = Avatar { hwnd: window.hwnd()?.0 as isize, dir, set, hidden: false, drag: None, to: None };
     g.place(None);
-    // skip_taskbar не держится, когда окно показывают позже: делаем его служебным
+    // skip_taskbar doesn't stick when the window is shown later: make it a tool window
     unsafe {
         let ex = GetWindowLongPtrW(g.hwnd(), GWL_EXSTYLE) & !(WS_EX_APPWINDOW.0 as isize);
         SetWindowLongPtrW(g.hwnd(), GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW.0 as isize);
@@ -380,24 +385,24 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(Mutex::new(g));
 
     let check = |id: &str, text: &str, on: bool| CheckMenuItem::with_id(app, id, text, true, on, None::<&str>);
-    let [s, m, l] = SIZES.map(|(id, text, v)| check(id, text, set.size == v));
+    let [s, m, l] = SIZES.map(|(id, (en, ru), v)| check(id, tr(en, ru), set.size == v));
     let sizes = [s?, m?, l?];
-    let [b, w] = VIEWS.map(|(id, text, v)| check(id, text, set.view == v));
+    let [b, w] = VIEWS.map(|(id, (en, ru), v)| check(id, tr(en, ru), set.view == v));
     let views = [b?, w?];
-    let toggle = MenuItem::with_id(app, "toggle", "Скрыть", true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", tr("Hide", "Скрыть"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[
-        &Submenu::with_items(app, "Размер", true, &[&sizes[0], &sizes[1], &sizes[2]])?,
-        &Submenu::with_items(app, "Вид", true, &[&views[0], &views[1]])?,
-        &Submenu::with_items(app, "Губы под голос", true, &[
-            &MenuItem::with_id(app, "late", "Спешат, сделать позже", true, None::<&str>)?,
-            &MenuItem::with_id(app, "soon", "Отстают, сделать раньше", true, None::<&str>)?,
+        &Submenu::with_items(app, tr("Size", "Размер"), true, &[&sizes[0], &sizes[1], &sizes[2]])?,
+        &Submenu::with_items(app, tr("View", "Вид"), true, &[&views[0], &views[1]])?,
+        &Submenu::with_items(app, tr("Lip timing", "Губы под голос"), true, &[
+            &MenuItem::with_id(app, "late", tr("Lips are early, delay them", "Спешат, сделать позже"), true, None::<&str>)?,
+            &MenuItem::with_id(app, "soon", tr("Lips are late, speed them up", "Отстают, сделать раньше"), true, None::<&str>)?,
         ])?,
         &toggle,
-        &MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?,
+        &MenuItem::with_id(app, "quit", tr("Quit", "Выход"), true, None::<&str>)?,
     ])?;
     TrayIconBuilder::new()
-        .icon(app.default_window_icon().ok_or("нет значка")?.clone())
-        .tooltip("Аватар")
+        .icon(app.default_window_icon().ok_or("no icon")?.clone())
+        .tooltip(tr("Avatar", "Аватар"))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -422,7 +427,7 @@ fn main() {
         Some("--feel") => return feel::check(),
         _ => {}
     }
-    // описатель не закрываем: мьютекс живёт, пока жив процесс
+    // never close the handle: the mutex lives as long as the process
     let mutex = unsafe { CreateMutexW(None, false, w!("Local\\local.avatar.base")) };
     if mutex.is_err() || unsafe { GetLastError() } == ERROR_ALREADY_EXISTS { return; }
 
@@ -431,5 +436,5 @@ fn main() {
         .on_menu_event(|app, event| choose(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![ready, shown, hit, drag, menu, chat])
         .run(tauri::generate_context!())
-        .expect("Аватар не запустился");
+        .expect("the avatar failed to start");
 }

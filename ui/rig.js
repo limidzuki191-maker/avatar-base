@@ -1,22 +1,22 @@
-// Рисование аватара в WebGL2: точка кадра → точка слоя.
-// Координаты: 1080×1440, y вниз.
+// Drawing the avatar in WebGL2: frame pixel → layer pixel.
+// Coordinates: 1080×1440, y down.
 
 import { BOX, Mouth } from './mouth.js';
 
-const W = 1080, H = 1440, STEP = 16, PAD = 224;           // шаг 8 вчетверо дороже, а на глаз то же
+const W = 1080, H = 1440, STEP = 16, PAD = 224;           // step 8 costs four times more and looks the same
 
 const VERTEX = `#version 300 es
 precision highp float; precision highp int;
 const float CX = 553., NECK_Y = 620., HEAD_X = .35, HALF_PI = 1.5707963;
 in vec2 aPos;
-uniform vec4 uView;                      // видимый прямоугольник: x, y, ширина, высота
-uniform int uKind;                       // 0 тело, 1 шея, 2 всё, что едет вместе с головой
-uniform int uDepth;                      // 1 чёлка, 2 глаза, 3 уши, 4 волосы и лента, 5 лицо
+uniform vec4 uView;                      // visible rectangle: x, y, width, height
+uniform int uKind;                       // 0 body, 1 neck, 2 everything that moves with the head
+uniform int uDepth;                      // 1 bangs, 2 eyes, 3 ears, 4 hair and ribbon, 5 face
 uniform bool uRibbon;
-uniform float uFY[91];                   // объём головы по высоте, шаг 16
-uniform vec2 uDeg;                       // поворот и наклон головы в градусах
-uniform float uRoll, uBreath, uJaw;      // uJaw: на сколько опущен подбородок
-uniform vec4 uBody;                      // тело: поворот, наклон (рад), сдвиг, крен (рад)
+uniform float uFY[91];                   // head volume by height, step 16
+uniform vec2 uDeg;                       // head turn and nod in degrees
+uniform float uRoll, uBreath, uJaw;      // uJaw: how far the chin drops
+uniform vec4 uBody;                      // body: turn, tilt (rad), shift, roll (rad)
 uniform vec3 uBack[6], uFront[3], uTail;
 out vec2 vSrc;
 
@@ -24,7 +24,7 @@ float sm(float a) { a = clamp(a, 0., 1.); return a * a * (3. - 2. * a); }
 float fy(float y) { float t = clamp(y / 16., 0., 89.999); int i = int(t); return mix(uFY[i], uFY[i + 1], fract(t)); }
 float sideHair(float x) { return sm((abs(x - CX) - 70.) / 80.); }
 float bell(float v) { return exp(-v * v); }
-// ломаная: 0 в точке n.x, дальше v.x, v.y, v.z в точках n.y, n.z, n.w
+// polyline: 0 at n.x, then v.x, v.y, v.z at n.y, n.z, n.w
 float bend(float y, vec4 n, vec3 v) {
   return y < n.y ? v.x * clamp((y - n.x) / (n.y - n.x), 0., 1.)
     : y < n.z ? mix(v.x, v.y, (y - n.y) / (n.z - n.y)) : mix(v.y, v.z, clamp((y - n.z) / (n.w - n.z), 0., 1.));
@@ -103,12 +103,12 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float; precision highp int;
 in vec2 vSrc;
-uniform sampler2D uTex, uMask;           // маска: R лицо, G чёлка, B белки глаз
-uniform vec4 uBox;                       // прямоугольник слоя: x0, y0, x1, y1
-uniform vec3 uMode;                      // вес маски G для просвета ресниц; масштаб кадра; 1 = рисуем маску
-uniform int uPart;                       // 1 серьга, 2 бровь, 3 радужка, 4 белок, 5 ресницы, 6 тень волос, 7 тень подбородка
-uniform vec3 uArg;                       // взгляд x и y, или сдвиг и перекос брови, или угол серьги, или прищур; моргание
-uniform float uC, uLeft, uAwake;         // середина глаза; 1 = левый; насколько глаз шире обычного, а бровь темнее
+uniform sampler2D uTex, uMask;           // mask: R face, G bangs, B eye whites
+uniform vec4 uBox;                       // layer rectangle: x0, y0, x1, y1
+uniform vec3 uMode;                      // mask G weight for lashes showing through; frame scale; 1 = drawing the mask
+uniform int uPart;                       // 1 earring, 2 eyebrow, 3 iris, 4 eye white, 5 lashes, 6 hair shadow, 7 chin shadow
+uniform vec3 uArg;                       // gaze x and y, or brow shift and skew, or earring angle, or squint; blink
+uniform float uC, uLeft, uAwake;         // eye center; 1 = left; how much wider the eye is than usual, and the brow darker
 uniform vec4 uEx, uPu, uPlo;
 uniform vec3 uPe, uPt, uPg, uShut;
 uniform vec2 uLine;
@@ -120,30 +120,30 @@ float on(float v) { return clamp(v / 1.5 + .5, 0., 1.); }
 float p3(vec4 k, float x) { float t = (x - uC) / 40.; return ((k.x * t + k.y) * t + k.z) * t + k.w; }
 float p2(vec3 k, float x) { float t = (x - uC) / 40.; return (k.x * t + k.y) * t + k.z; }
 vec2 gx, gy;
-vec4 pick(vec2 c) {                      // c — номер точки в кадре
+vec4 pick(vec2 c) {                      // c is the pixel position in the frame
   c.y = min(c.y, 1439.);
   if (any(lessThan(c, uBox.xy - 1.5)) || any(greaterThan(c, uBox.zw + .5))) return vec4(0.);
   vec2 size = uBox.zw - uBox.xy + 2.;
   return textureGrad(uTex, (c - uBox.xy + 1.5) / size, gx / size, gy / size);
 }
 void main() {
-  gx = dFdx(vSrc) * .65; gy = dFdy(vSrc) * .65;          // чуть резче обычного уменьшения: ближе всего к эталону и без ряби
+  gx = dFdx(vSrc) * .65; gy = dFdy(vSrc) * .65;          // a bit sharper than normal minification: closest to the reference, no shimmer
   vec2 c = vSrc - .5;
-  if (any(lessThan(c, uBox.xy - 45.)) || any(greaterThan(c, uBox.zw + 45.))) { color = vec4(uPart > 5 ? 1. : 0.); return; }   // далеко от слоя
+  if (any(lessThan(c, uBox.xy - 45.)) || any(greaterThan(c, uBox.zw + 45.))) { color = vec4(uPart > 5 ? 1. : 0.); return; }   // far from the layer
   vec4 mask = texelFetch(uMask, ivec2(gl_FragCoord.xy), 0);
   float blink = uArg.z;
-  if (uPart >= 3 && uPart <= 5) { float low = p3(uPlo, uC); c.y = low + min(c.y - low, 0.) / (1. + uAwake) + max(c.y - low, 0.); }   // глаз раскрывается вверх от нижнего века
+  if (uPart >= 3 && uPart <= 5) { float low = p3(uPlo, uC); c.y = low + min(c.y - low, 0.) / (1. + uAwake) + max(c.y - low, 0.); }   // the eye opens upward from the lower lid
   if (uPart == 1) {
     vec2 r = c - vec2((uBox.x + uBox.z) / 2., uBox.y + 5.);
     float a = uArg.x;
     c += (vec2(r.x * cos(a) + r.y * sin(a), r.y * cos(a) - r.x * sin(a)) - r) * sm(r.y / 10.);
-  } else if (uPart == 2) {                 // домик: загнутый конец у переносицы поднимается и выпрямляется, наружный опускается
+  } else if (uPart == 2) {                 // worried brows: the hooked end by the nose bridge rises and straightens, the outer end drops
     float t = (c.x - uBox.x) / (uBox.z - uBox.x);
     t = uLeft > .5 ? t : 1. - t;
     c.y += uArg.x + uArg.y * (8. * exp(-6. * t) + 1. - 6. * t) - blink * 3.;
   } else if (uPart == 3) c -= uArg.xy * vec2(7., 3.);
   if ((uPart == 4 || uPart == 5) && blink + uArg.x > 0.) {
-    float n = (c.x * 2. - uEx.x - uEx.y) / (uEx.y - uEx.x), rise = uArg.x * 8. * max(1. - n * n, 0.) * (1. - blink);   // улыбка поднимает нижнее веко дугой
+    float n = (c.x * 2. - uEx.x - uEx.y) / (uEx.y - uEx.x), rise = uArg.x * 8. * max(1. - n * n, 0.) * (1. - blink);   // a smile lifts the lower lid in an arc
     float x = c.x, y = c.y, xw = clamp(x, uEx.x, uEx.y), xe = clamp(x, uLine.x, uLine.y);
     float e = p2(uPe, xe), top = p2(uPt, xe), gap = p2(uPg, clamp(x, uLine.x - 8. * uLeft, uLine.y + 8. * (1. - uLeft)));
     float t = clamp((x - uEx.z) / (uEx.w - uEx.z), 0., 1.);
@@ -179,7 +179,7 @@ const RAD = Math.PI / 180;
 
 export class Rig {
   static async load(gl, base) {
-    if (!gl) throw new Error('нет WebGL2');
+    if (!gl) throw new Error('WebGL2 is not available');
     const data = await (await fetch(base + 'rig.json')).json();
     const images = await Promise.all(data.order.map(async (n) => createImageBitmap(
       await (await fetch(`${base}layers/${n}.png`)).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' })));
@@ -231,7 +231,7 @@ export class Rig {
     return t;
   }
 
-  // Сетка вокруг слоя кратна STEP от нуля: одинаковые волосы разных слоёв гнутся одинаково до точки.
+  // The mesh around a layer is a multiple of STEP from zero: matching hair on different layers bends identically.
   grid([bx0, by0, bx1, by1]) {
     const gl = this.gl, down = (v) => Math.floor(Math.max(v, 0) / STEP) * STEP;
     const x0 = down(bx0 - PAD), y0 = down(by0 - PAD);
@@ -274,7 +274,7 @@ export class Rig {
     gl.uniform1i(u.uDepth, depthOf(n));
     gl.uniform1i(u.uRibbon, n === 'ribbon' ? 1 : 0);
     gl.uniform1i(u.uPart, part);
-    // у картинки слоя вокруг одна пустая точка, а картинка рта занимает свой прямоугольник целиком
+    // a layer image has one empty pixel around it, while the mouth image fills its whole rectangle
     n === 'mouth' ? gl.uniform4f(u.uBox, l.box[0] + 1, l.box[1] + 1, l.box[2] - 1, l.box[3] - 1) : gl.uniform4fv(u.uBox, l.box);
     gl.uniform1f(u.uJaw, n === 'face' && p.mouth ? p.mouth.open * 5 : 0);
     if (part === 1) gl.uniform3f(u.uArg, p.ring, 0, 0);
@@ -284,7 +284,7 @@ export class Rig {
     if (part === 4 || part === 5) gl.uniform3f(u.uArg, p.squint || 0, 0, p.blink);
     if (part >= 3 && part <= 5) {
       const e = this.data.eyes[left ? 'l' : 'r'];
-      gl.uniform1f(u.uAwake, (p.awake || 0) * .32 * Math.min(1, 40 / (e.plo[3] - e.pu[3])) * (1 - p.blink));   // крупный глаз раскрывается не сильнее мелкого, закрытый всегда обычный
+      gl.uniform1f(u.uAwake, (p.awake || 0) * .32 * Math.min(1, 40 / (e.plo[3] - e.pu[3])) * (1 - p.blink));   // a big eye opens no wider than a small one; a closed one is always normal
       gl.uniform1f(u.uC, e.c);
       gl.uniform1f(u.uLeft, left ? 1 : 0);
       gl.uniform4fv(u.uEx, e.x.slice(0, 4));
@@ -302,8 +302,8 @@ export class Rig {
     gl.drawElements(gl.TRIANGLES, l.count, gl.UNSIGNED_SHORT, 0);
   }
 
-  // p — углы головы и тела в градусах, крен тела в радианах; и p.mouth для mouth.js,
-  // p.arch — одна бровь выше другой, p.sad — брови домиком, p.vivid — брови темнее и видны сквозь чёлку, p.squint — улыбка глазами, p.awake — глаза шире.
+  // p: head and body angles in degrees, body roll in radians; also p.mouth for mouth.js,
+  // p.arch: one brow above the other, p.sad: worried brows, p.vivid: brows darker and visible through bangs, p.squint: smiling eyes, p.awake: wider eyes.
   draw(p, view, bg) {
     const { gl, u } = this, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, scale = h / view.h;
     if (p.mouth && this.mouth.draw(p.mouth)) {
@@ -324,7 +324,7 @@ export class Rig {
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.mask.fbo);
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, null);                  // в маску рисуем, читать её в это время нельзя
+    gl.bindTexture(gl.TEXTURE_2D, null);                  // drawing into the mask, so it can't be read right now
     gl.clearColor(0, 0, 0, 0);
     gl.colorMask(true, true, true, true);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -346,7 +346,7 @@ export class Rig {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform3f(u.uMode, 0, scale, 0);
     const over = () => gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const shade = () => gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE);   // тень гасит цвет, прозрачность не трогает
+    const shade = () => gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE);   // shadow darkens color, leaves alpha alone
     for (const n of this.data.order) {
       n === 'hair_shadow' ? shade() : over();
       this.layer(n, p);
@@ -354,7 +354,7 @@ export class Rig {
       if (n === 'face' && p.mouth) this.layer('mouth', p);
     }
     over();
-    gl.uniform3f(u.uMode, .22, scale, 0);                 // ресницы и брови чуть просвечивают через чёлку, на сильном чувстве брови видны ясно
+    gl.uniform3f(u.uMode, .22, scale, 0);                 // lashes and brows show faintly through the bangs; with a strong feeling the brows show clearly
     for (const n of LASHES) this.layer(n, p);
   }
 }

@@ -1,17 +1,17 @@
-//! Форма рта по звуку голоса. Небольшая сеть обучена на голосах Windows с метками звуков: tools/teach.py → voice.json.
+//! Mouth shape from voice audio. A small net trained on Windows voices with phoneme labels: tools/teach.py → voice.json.
 
 use std::f32::consts::PI;
 
 use serde::Deserialize;
 
-const N: usize = 512; // окно 32 мс при 16 кГц
+const N: usize = 512; // 32 ms window at 16 kHz
 const BANDS: usize = 16;
 const CENTERS: [f32; BANDS] = [
     200., 350., 500., 650., 800., 1000., 1250., 1550., 1900., 2300., 2750., 3250., 3900., 4700., 5600., 6800.,
 ];
 const SILENCE: f32 = -60.0;
 
-/// open 0…1 открытие рта, wide −1 узкий (О, У) … 1 широкий (И, Э), loud 0…1 громкость для этого голоса.
+/// open 0…1 mouth opening, wide −1 rounded (oh, oo) … 1 spread (ee, eh), loud 0…1 volume for this voice.
 #[derive(Clone, Copy, Default)]
 pub struct Mouth { pub open: f32, pub wide: f32, pub loud: f32 }
 
@@ -29,8 +29,8 @@ struct Net {
 pub struct Voice {
     net: Net,
     ring: [f32; N],
-    peak: f32,            // самая громкая речь за последнее время, дБ
-    tone: [f32; BANDS],   // средняя окраска этого голоса: вычитаем её, и чужой голос похож на учебный
+    peak: f32,            // loudest recent speech, dB
+    tone: [f32; BANDS],   // this voice's average timbre: subtract it and a new voice resembles the training ones
     heard: f32,
     past: [[f32; BANDS + 1]; 3],
 }
@@ -47,7 +47,7 @@ impl Voice {
         x
     }
 
-    /// Уровень и полосы частот последнего окна, дБ.
+    /// Level and frequency bands of the latest window, dB.
     pub fn bands(&self) -> (f32, [f32; BANDS]) {
         let level = db(self.ring.iter().map(|x| x * x).sum::<f32>() / N as f32);
         let mut out = [0.0; BANDS];
@@ -57,7 +57,7 @@ impl Voice {
         fft(&mut re, &mut im);
         for (b, out) in out.iter_mut().enumerate() {
             let c = CENTERS[b];
-            // не уже 200 Гц: иначе в полосу то попадает обертон голоса, то нет
+            // at least 200 Hz wide, or a voice harmonic drifts in and out of the band
             let lo = 200f32.max(if b > 0 { c - CENTERS[b - 1] } else { 0.0 });
             let hi = 200f32.max(if b + 1 < BANDS { CENTERS[b + 1] - c } else { 0.0 });
             let mut sum = 0.0;
@@ -71,7 +71,7 @@ impl Voice {
         (level, out)
     }
 
-    /// Очередные 10 мс звука (160 отсчётов, 16 кГц).
+    /// The next 10 ms of audio (160 samples, 16 kHz).
     pub fn push(&mut self, chunk: &[f32]) -> Mouth {
         self.ring.copy_within(chunk.len().., 0);
         self.ring[N - chunk.len()..].copy_from_slice(chunk);

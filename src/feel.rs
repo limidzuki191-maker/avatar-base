@@ -1,13 +1,13 @@
-//! Чувство по смыслу фразы: маленькая сеть rubert-tiny2 (три слоя), доученная на фразах в стиле помощника.
-//! Файл vosk/feel.bin делает tools/teach_feel.py; порядок чисел там и здесь один. На выходе шесть оценок для ui/feel.js.
+//! Feeling from the meaning of a phrase: a small rubert-tiny2 net (three layers) with our own head trained on assistant-style phrases.
+//! tools/teach_feel.py builds vosk/feel.bin; number order matches on both sides. Outputs six scores for ui/feel.js.
 
 use std::{collections::HashMap, path::Path};
 
-const D: usize = 312; // чисел на слово
-const H: usize = 12; // головок внимания
+const D: usize = 312; // numbers per token
+const H: usize = 12; // attention heads
 const K: usize = D / H;
 const M: usize = 600;
-const MAX: usize = 128; // кусочков слов во фразе вместе с началом и концом
+const MAX: usize = 128; // word pieces per phrase, including start and end
 
 struct Lin { w: Vec<f32>, b: Vec<f32> }
 struct Norm { w: Vec<f32>, b: Vec<f32> }
@@ -15,7 +15,7 @@ struct Layer { q: Lin, k: Lin, v: Lin, o: Lin, n1: Norm, up: Lin, down: Lin, n2:
 
 pub struct Feel {
     vocab: HashMap<String, u32>,
-    size: Vec<f32>, // масштаб строки: сами числа лежат по одному байту, так сеть втрое меньше
+    size: Vec<f32>, // row scale: values are stored as single bytes, making the net 3x smaller
     words: Vec<i8>,
     place: Vec<f32>,
     norm: Norm,
@@ -25,7 +25,7 @@ pub struct Feel {
     head: Lin,
 }
 
-/// Для tools/teach_feel.py --verify: фразы строками на входе, оценки на выходе.
+/// For tools/teach_feel.py --verify: phrases in line by line, scores out.
 pub fn check() {
     let Some(feel) = Feel::load(Path::new("feel.bin")) else { return };
     for line in std::io::stdin().lines().map_while(Result::ok) { println!("{}", feel.think(&line).map(|z| format!("{z:.5}")).join(" ")); }
@@ -67,7 +67,7 @@ impl Feel {
         Some(Self { vocab, size, words, place, norm, layers, mean: f.floats(6 * D)?, scale: f.floats(6 * D)?, head: f.lin(6 * D, 6)? })
     }
 
-    /// Слова, как их пишет распознаватель, → номера кусочков из словаря сети.
+    /// Words as the recognizer writes them → piece ids from the net's vocabulary.
     fn pieces(&self, text: &str) -> Vec<u32> {
         let id = |s: &str| self.vocab.get(s).copied();
         let unknown = id("[UNK]").unwrap_or(0);
@@ -89,7 +89,7 @@ impl Feel {
         out
     }
 
-    /// Оценки: спокойно, радость, сочувствие, удивление, насмешка, сомнение (до softmax, без подсказки списка слов).
+    /// Scores: calm, joy, care, wow, sly, doubt (before softmax, without the word-list cue).
     pub fn think(&self, text: &str) -> [f32; 6] {
         let ids = self.pieces(text);
         let n = ids.len();
@@ -150,7 +150,7 @@ impl Norm {
 
 fn add(x: &mut [f32], y: &[f32]) { x.iter_mut().zip(y).for_each(|(a, b)| *a += b); }
 
-/// Восемь сумм сразу: так процессор складывает по восемь чисел за раз.
+/// Eight running sums, so the CPU can add eight numbers at once.
 fn product(a: &[f32], b: &[f32]) -> f32 {
     let (mut s, n) = ([0f32; 8], a.len() / 8 * 8);
     for (x, y) in a.chunks_exact(8).zip(b.chunks_exact(8)) {
@@ -159,7 +159,7 @@ fn product(a: &[f32], b: &[f32]) -> f32 {
     s.iter().sum::<f32>() + a[n..].iter().zip(&b[n..]).map(|(x, y)| x * y).sum::<f32>()
 }
 
-/// Та же формула, что в tools/teach_feel.py.
+/// Same formula as in tools/teach_feel.py.
 fn gelu(x: f32) -> f32 {
     let t = 1.0 / (1.0 + 0.3275911 * std::f32::consts::FRAC_1_SQRT_2 * x.abs());
     let y = 1.0 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * (-x * x / 2.0).exp();

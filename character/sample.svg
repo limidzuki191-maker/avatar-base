@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1440" width="1080" height="1440">
-  <!-- Образец персонажа. Каждая верхняя группа — отдельный слой, снизу вверх. «-r» слева на рисунке, «-l» справа. -->
+  <!-- Sample character. Each top-level group is a separate layer, bottom to top. "-r" is on the left in the drawing, "-l" on the right. -->
   <defs>
     <linearGradient id="hairFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d63b6"/><stop offset=".55" stop-color="#4b509d"/><stop offset="1" stop-color="#3f4389"/></linearGradient>
     <linearGradient id="hairBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d4185"/><stop offset="1" stop-color="#2f3269"/></linearGradient>

@@ -1,6 +1,6 @@
 [package]
 name = "avatar"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 
 [[bin]]
@@ -16,7 +16,7 @@ name = "sound-check"
 path = "src/sound_check.rs"
 
 [features]
-fake-call = [] # сборка для проверки: вместо программы звонка «звонит» запись из файла AVATAR_CALL, вслух не звучит
+fake-call = [] # test build: the recording in AVATAR_CALL "calls" instead of the call app, silently
 
 [build-dependencies]
 tauri-build = "2"
@@ -31,6 +31,7 @@ windows-core = "0.62"
 version = "0.62"
 features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Win32_Security",

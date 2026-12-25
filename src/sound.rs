@@ -1,14 +1,14 @@
-//! Звук одного приложения через process loopback и признак звонка.
+//! One app's audio via process loopback, plus call detection.
 
 use std::{sync::mpsc, thread, time::{Duration, Instant}};
 
-// Какую программу слушает аватар. Чтобы подключить другую, поменяйте эти три строки: docs/how-it-works.md.
-/// Файл программы, чей голос слушаем.
+// The app the avatar listens to. To hook up another one, change these three lines: docs/how-it-works.md.
+/// Executable whose voice we listen to.
 pub const APP_EXE: &str = "ChatGPT.exe";
-/// Под этим именем Windows помнит, что программа включила микрофон: так аватар узнаёт о звонке.
+/// Name Windows logs the app's mic use under: that's how the avatar knows about a call.
 pub const APP_MIC: &str = "OpenAI.Codex_2p2nqsd0c76g0";
-/// Что открыть двойным щелчком по аватару.
-#[allow(dead_code)] // проверка sound-check ничего не открывает
+/// What double-clicking the avatar opens.
+#[allow(dead_code)] // the sound-check tool opens nothing
 pub const APP_OPEN: &str = r"shell:AppsFolder\OpenAI.Codex_2p2nqsd0c76g0!App";
 
 use windows::{
@@ -32,8 +32,8 @@ pub enum Event<'a> { Samples(&'a [f32]), Call(bool) }
 const CHUNK: usize = 160;
 const STEP: Duration = Duration::from_millis(10);
 
-/// Звук одного приложения вместе с дочерними процессами: моно, 16 кГц, куски по 10 мс (160 отсчётов).
-/// Без pid — звук программы APP_EXE, и только пока идёт звонок.
+/// Audio of one app and its child processes: mono, 16 kHz, 10 ms chunks (160 samples).
+/// Without a pid: APP_EXE audio, and only during a call.
 pub fn listen(pid: Option<u32>, on: impl FnMut(Event) + Send + 'static) {
     thread::spawn(move || {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
@@ -81,12 +81,12 @@ fn mic_time(name: windows::core::PCWSTR) -> Option<u64> {
     .then_some(value)
 }
 
-/// Звук сейчас идёт в беспроводные наушники? Там он слышен позже, чем приходит к нам.
+/// Is audio going to wireless headphones? It is heard there later than it reaches us.
 pub fn wireless() -> bool {
     const BUS: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0xa45c254e_df1c_4efd_8020_67d146a850e0), pid: 24 };
     let bus = || -> Result<String> {
         unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED); // в потоке, где COM уже включён, ничего не меняет
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED); // no-op on a thread where COM is already initialized
             let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
             let store = devices.GetDefaultAudioEndpoint(eRender, eConsole)?.OpenPropertyStore(STGM_READ)?;
             Ok(store.GetValue(&BUS)?.to_string())
@@ -95,10 +95,10 @@ pub fn wireless() -> bool {
     bus().is_ok_and(|b| b.starts_with("BTH"))
 }
 
-/// Громкость микрофонов, пока ими пользуется программа звонка. Сам звук мы не берём: Windows отдаёт только уровень.
+/// Mic levels while the call app uses them. We don't capture audio: Windows only reports the level.
 pub struct Mics(Vec<IAudioMeterInformation>);
 
-// создаётся и используется только в потоке слуха
+// created and used only on the listener thread
 unsafe impl Send for Mics {}
 
 impl Mics {
@@ -114,7 +114,7 @@ impl Mics {
         Self(all().unwrap_or_default())
     }
 
-    /// Самый громкий микрофон, 0…1.
+    /// The loudest mic, 0…1.
     pub fn level(&self) -> f32 {
         self.0.iter().filter_map(|m| unsafe { m.GetPeakValue() }.ok()).fold(0.0, f32::max)
     }
@@ -124,7 +124,7 @@ fn alive(process: HANDLE) -> bool {
     unsafe { WaitForSingleObject(process, 0) == WAIT_TIMEOUT }
 }
 
-/// Главный процесс APP_EXE: тот, чей родитель не APP_EXE.
+/// The main APP_EXE process: the one whose parent isn't APP_EXE.
 fn find_app() -> Option<u32> {
     let mut found = Vec::new();
     unsafe {
@@ -163,7 +163,7 @@ fn activate(pid: u32) -> Result<IAudioClient> {
             },
         },
     };
-    // ManuallyDrop: иначе PropVariantClear освободит блоб, лежащий на стеке
+    // ManuallyDrop: otherwise PropVariantClear would free a blob that lives on the stack
     let mut prop = std::mem::ManuallyDrop::new(PROPVARIANT::default());
     unsafe {
         let inner = &mut *prop.Anonymous.Anonymous;
@@ -184,7 +184,7 @@ fn activate(pid: u32) -> Result<IAudioClient> {
     }
 }
 
-/// Клиент с первым принятым форматом: (клиент, частота, каналы).
+/// Client with the first accepted format: (client, rate, channels).
 fn open(pid: u32) -> Result<(IAudioClient, u32, u16)> {
     let mut error = E_FAIL.into();
     for (rate, channels) in [(16_000u32, 1u16), (48_000, 2)] {
@@ -207,7 +207,7 @@ fn open(pid: u32) -> Result<(IAudioClient, u32, u16)> {
     Err(error)
 }
 
-/// Слушает, пока процесс жив и идёт звонок.
+/// Listens while the process is alive and the call is on.
 fn capture<F: FnMut(Event)>(pid: u32, process: HANDLE, watch: &mut Watch<F>) -> Result<()> {
     let (client, rate, channels) = open(pid)?;
     unsafe {
@@ -250,7 +250,7 @@ unsafe fn pump<F: FnMut(Event)>(
                     sum += s[i * channels..(i + 1) * channels].iter().sum::<f32>() / channels as f32;
                 }
                 count += 1;
-                // shortcut: понижение частоты простым средним; речь распознаётся не хуже, чем с фильтром (проверено)
+                // shortcut: downsampling by plain average; speech is recognized as well as with a filter (tested)
                 if count == ratio {
                     out.push(sum / ratio as f32);
                     (sum, count) = (0.0, 0);
@@ -266,7 +266,7 @@ unsafe fn pump<F: FnMut(Event)>(
             due += STEP;
         }
         out.drain(..used);
-        // пакетов нет — отдаём нули в темпе реального времени
+        // no packets: emit zeros at real-time pace
         let now = Instant::now();
         due = due.max(now - Duration::from_millis(200));
         while now > due + Duration::from_millis(50) {

@@ -1,7 +1,7 @@
-# Учит аватар понимать чувство по смыслу фразы. Основа: сеть rubert-tiny2-cedr-emotion-detection (models/rubert, 117 МБ, бесплатно),
-# сверху маленькая надстройка на шесть чувств, выученная на teach_phrases.json так, как фразы слышит слушатель аватара, и на незаконченных фразах.
-# teach_feel.py — обучить, записать vosk/feel.bin и ui/hint.js; teach_feel.py --verify — после сборки сверить программу с расчётом.
-# Честная проверка на закрытых фразах: hear.py. Закрытые фразы для обучения не брать!
+# Teaches the avatar to get the feeling from what a phrase means. Base network: rubert-tiny2 (models/rubert, 118 MB, MIT license),
+# plus a small head for six feelings, trained on teach_phrases.json as the avatar's listener hears the phrases, and on unfinished ones.
+# teach_feel.py: train, write vosk/feel.bin and ui/hint.js; teach_feel.py --verify: after a build, check the program against this math.
+# The honest test on the closed phrases is hear.py. Never train on the closed phrases!
 import json
 import re
 import subprocess
@@ -12,10 +12,9 @@ import numpy as np
 APP = Path(__file__).resolve().parent.parent
 NET = APP / "models/rubert"
 EXE = APP / "target/release/avatar.exe"
-FEELS = ["спокойно", "радость", "сочувствие", "удивление", "насмешка", "сомнение"]
 NAMES = ["calm", "joy", "care", "wow", "sly", "doubt"]
 D, MAX = 312, 128
-WORDS = .3                                                 # вес подсказки из списка слов ui/feel.js
+WORDS = .3                                                 # weight of the hint from the cue word list in ui/feel.js
 f32 = np.float32
 
 
@@ -24,7 +23,7 @@ def low(text):
 
 
 class Net:
-    """rubert-tiny2 на numpy; то же самое считает src/feel.rs."""
+    """rubert-tiny2 in numpy; src/feel.rs computes the same thing."""
 
     def __init__(self):
         raw = (NET / "model.safetensors").read_bytes()
@@ -35,7 +34,7 @@ class Net:
                 a, b = v["data_offsets"]
                 self.w[name.removeprefix("bert.")] = np.frombuffer(raw, f32, (b - a) // 4, 8 + n + a).reshape(v["shape"])
         words = self.w["embeddings.word_embeddings.weight"]
-        self.size = (np.abs(words).max(1) / 127 + 1e-12).astype(f32)      # слова храним по байту на число
+        self.size = (np.abs(words).max(1) / 127 + 1e-12).astype(f32)      # words are stored one byte per number
         self.bytes = np.round(words / self.size[:, None]).astype(np.int8)
         self.words = self.bytes * self.size[:, None]
         self.place = (self.w["embeddings.position_embeddings.weight"][:MAX] + self.w["embeddings.token_type_embeddings.weight"][0]).astype(f32)
@@ -64,7 +63,7 @@ class Net:
         return (x - x.mean(-1, keepdims=True)) / np.sqrt(x.var(-1, keepdims=True) + f32(1e-12)) * self.w[name + ".weight"] + self.w[name + ".bias"]
 
     def prints(self, texts):
-        """Отпечаток фразы: первый знак и среднее по словам после каждого из трёх слоёв."""
+        """Phrase fingerprint: the first token and the mean over words after each of three layers."""
         order, out = sorted(range(len(texts)), key=lambda i: len(texts[i])), np.zeros((len(texts), 6 * D), f32)
         for s in range(0, len(order), 64):
             ids = [self.pieces(texts[i]) for i in order[s:s + 64]]
@@ -91,7 +90,7 @@ def gelu(x):
 
 
 def cues(texts):
-    """Что находит в тексте список слов ui/feel.js: чувство с силой 1 или 0,5; ничего — «спокойно»."""
+    """What the ui/feel.js cue list finds in a text: a feeling at strength 1 or 0.5; nothing means calm."""
     js = """import { feeling } from %s; let s = ''; for await (const c of process.stdin) s += c;
     console.log(JSON.stringify(JSON.parse(s).map((t) => feeling(t)?.slice(0, 2) ?? ['calm', 1])));""" % json.dumps((APP / "ui/feel.js").as_uri())
     got = subprocess.run(["node", "--input-type=module", "-e", js], input=json.dumps(texts), capture_output=True, text=True, encoding="utf-8", check=True).stdout
@@ -102,11 +101,11 @@ def cues(texts):
 
 
 def examples():
-    """(набор, целая ли фраза, текст, цель, вес). heard: [доля сказанного, что расслышано]; на половине фразы чувство ещё неясно."""
+    """(set, whole phrase?, text, target, weight). heard: [share spoken, what was heard]; halfway through, the feeling is still unclear."""
     for r in json.loads((APP / "tools/teach_phrases.json").read_text("utf-8")):
         for share, text in [[1, r["text"]]] + r["heard"]:
             sure = 1 if share == 1 else .8 if share >= .7 else .5
-            y = np.eye(6, dtype=f32)[FEELS.index(r["feel"])] * sure
+            y = np.eye(6, dtype=f32)[NAMES.index(r["feel"])] * sure
             y[0] += 1 - sure
             if low(text):
                 yield r["set"], share == 1, low(text), y, 1 if share == 1 else .45
@@ -136,18 +135,18 @@ def main():
         texts = [low(r["text"]) for r in json.loads((APP / "tools/teach_phrases.json").read_text("utf-8"))[::9]]
         got = subprocess.run([EXE, "--feel"], input="\n".join(texts).encode("utf-8"), capture_output=True, check=True, cwd=APP / "vosk").stdout.decode().splitlines()
         gap = np.abs(np.array([line.split() for line in got], float) - ((net.prints(texts) - mean) * scale @ w.T + b)).max()
-        print(f"фраз {len(texts)}, программа и расчёт расходятся не больше чем на {gap:.4f}")
-        assert gap < .02, "feel.rs считает не так, как teach_feel.py (или программу не пересобрали)"
+        print(f"{len(texts)} phrases, program and math differ by at most {gap:.4f}")
+        assert gap < .02, "feel.rs disagrees with teach_feel.py (or the program was not rebuilt)"
         return
     group, whole, texts, y, weight = map(list, zip(*examples()))
     group, whole, y, weight = np.array(group), np.array(whole), np.array(y), np.array(weight, f32)
     x, hint = net.prints(texts), cues(texts)
     mean, scale = x.mean(0), 1 / (x.std(0) + 1e-3) / np.sqrt(6 * D).astype(f32)
     x = np.c_[(x - mean) * scale, hint].astype(f32)
-    for g in ("a", "b", "c"):                              # каждый набор писал другой автор: учим без него и проверяем на нём
+    for g in ("a", "b", "c"):                              # each set has its own author: train without it, test on it
         test = (group == g) & whole
         ok = softmax(np.c_[x[test], np.ones(test.sum())] @ fit(x[group != g], y[group != g], weight[group != g])).argmax(1) == y[test].argmax(1)
-        print(f"чужой набор {g}: верно {ok.mean():.0%} из {test.sum()}")
+        print(f"unseen set {g}: {ok.mean():.0%} correct of {test.sum()}")
     b = fit(x, y, weight)
     head = [mean, scale, b[:6 * D].T, b[-1]]
     w = lambda name: [net.w[name + ".weight"], net.w[name + ".bias"]]
@@ -160,8 +159,8 @@ def main():
     blob = len(words).to_bytes(4, "little") + words + b"".join(net.bytes.tobytes() if p is None else np.asarray(p, "<f4").tobytes() for p in parts + head)
     (APP / "vosk/feel.bin").write_bytes(blob)
     table = ", ".join(f"{n}: [{', '.join(f'{v:.3f}' for v in b[6 * D + i] * WORDS)}]" for i, n in enumerate(NAMES))
-    (APP / "ui/hint.js").write_text("// Пишет tools/teach_feel.py: сколько слово из списка добавляет к оценкам сети.\nexport const HINT = { " + table + " };\n", "utf-8", newline="\n")
-    print(f"записано: vosk/feel.bin {len(blob) / 1e6:.0f} МБ и ui/hint.js; примеров {len(texts)}")
+    (APP / "ui/hint.js").write_text("// Written by tools/teach_feel.py: how much a cue word adds to the network's scores.\nexport const HINT = { " + table + " };\n", "utf-8", newline="\n")
+    print(f"wrote vosk/feel.bin ({len(blob) / 1e6:.0f} MB) and ui/hint.js; {len(texts)} examples")
 
 
 if __name__ == "__main__":

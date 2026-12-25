@@ -1,5 +1,5 @@
-# Делает из рисунка SVG отдельные слои персонажа: python tools/svg.py character/sample.svg → PNG рядом с рисунком.
-# В SVG верхние группы названы именами слоёв (<g id="face">), общие детали лежат в <defs>. Дальше нужен tools/pack.py.
+# Splits an SVG drawing into separate character layers: python tools/svg.py character/sample.svg → PNGs next to the drawing.
+# Top-level SVG groups are named after layers (<g id="face">), shared parts go in <defs>. Then run tools/pack.py.
 import sys
 from io import BytesIO
 from pathlib import Path

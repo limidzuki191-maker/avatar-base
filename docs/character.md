@@ -1,74 +1,76 @@
-# Свой персонаж: как нарисовать и поставить
+# Your own character: how to draw it and put it in
 
-Персонаж — это 20 картинок-слоёв в папке `character/`. Программа сама двигает их: поворачивает голову, моргает, качает волосы, меняет брови и рот. Рисовать кадры движения не нужно.
+**English** · [Русский](ru/character.md)
 
-![Все слои образца](layers.png)
+A character is 20 picture layers in the `character/` folder. The program moves them itself: it turns the head, blinks, sways the hair, changes the brows and the mouth. You do not need to draw any frames of movement.
 
-## Коротко
+![All the layers of the sample](layers.png)
 
-1. Возьмите шаблон [template.png](template.png) (1080×1440) и нарисуйте или подгоните персонажа по нему.
-2. Разложите рисунок на слои из таблицы ниже и сохраните каждый отдельным PNG на полном холсте.
-3. Замените файлы в `character/`.
-4. Запустите `python tools/pack.py`, он проверит слои и поставит их в программу.
-5. Запустите `python tools/faces.py лист.png` и посмотрите на все чувства.
-6. Соберите программу: `cargo build --release`.
+## In short
 
-Нужны Python с пакетами `numpy` и `pillow`, Chrome или Edge, любой редактор со слоями (Krita, Photoshop, Clip Studio, Figma, Inkscape) и [Rust](how-it-works.md#сборка).
+1. Take the template [template.png](template.png) (1080×1440) and draw your character on it, or fit your picture to it.
+2. Split the picture into the layers listed below and save each one as a separate PNG on the full canvas.
+3. Replace the files in `character/`.
+4. Run `python tools/pack.py`. It checks the layers and puts them into the program.
+5. Run `python tools/faces.py faces.png` and look at every expression.
+6. Build the program: `cargo build --release`.
 
-## Откуда взять рисунок
+You need Python with `numpy` and `pillow`, Chrome or Edge, any editor with layers (Krita, Photoshop, Clip Studio, Figma, Inkscape) and [Rust](how-it-works.md#building).
 
-Подойдёт любой ваш рисунок: нарисованный руками, заказанный у художника или сделанный нейросетью. Проверьте только, что у вас есть право его использовать.
+## Where to get the picture
 
-**Анимирует персонажа программа, а разрезать рисунок на слои и дорисовать спрятанное может ИИ-помощник.** Результат зависит от модели и от точности: чем аккуратнее вырезаны глаза, ресницы и волосы, тем живее лицо. ИИ часто ошибается в мелочах, поэтому каждый слой нужно посмотреть глазами. Обычно хватает двух-трёх заходов с правками.
+Any picture of yours will do: drawn by hand, ordered from an artist, or made by an AI. Just make sure you have the right to use it.
 
-Рисунок, который легко оживить:
+**The program does the animation. An AI assistant can cut the picture into layers and paint in what was hidden.** The result depends on the model and on accuracy: the cleaner the eyes, lashes and hair are cut, the more alive the face looks. AI often gets small things wrong, so look at every layer yourself. It usually takes two or three rounds of fixes.
 
-- лицо смотрит прямо, голова не наклонена, взгляд прямо;
-- глаза открыты, рот закрыт;
-- видны плечи, руки опущены и не закрывают лицо;
-- однотонный фон, ровный свет без резких теней на лице;
-- чёлка не закрывает глаза целиком.
+A picture that is easy to bring to life:
 
-## Шаблон
+- the face looks straight ahead, the head is not tilted, the eyes look at you;
+- the eyes are open, the mouth is closed;
+- the shoulders are visible, the arms are down and do not cover the face;
+- a plain background and even light, with no hard shadows on the face;
+- the bangs do not cover the eyes completely.
 
-![Шаблон с размерами](template.png)
+## The template
 
-Числа — это точки холста 1080×1440, счёт от левого верхнего угла. Программа ждёт глаза, рот и шею именно на этих местах, поэтому проще подогнать размер рисунка под шаблон, чем менять программу. Небольшой сдвиг, до 20 точек, не страшен.
+![The template with measurements](template.png)
 
-## Слои
+The numbers are pixels on a 1080×1440 canvas, counted from the top left corner. The program expects the eyes, the mouth and the neck in exactly these places, so it is easier to fit the picture to the template than to change the program. A small offset, up to 20 pixels, is fine.
 
-`-r` — слева на рисунке, `-l` — справа. Порядок снизу вверх.
+## The layers
 
-| Файл | Что нарисовать | Можно без него |
+`-r` is on the left side of the picture, `-l` is on the right. The order is from bottom to top.
+
+| File | What to draw | Can be left out |
 |---|---|---|
-| `back_hair` | волосы за головой и шеей, сплошные: лицо их закроет | да |
-| `neck` | шея; вверху заходит под подбородок, внизу уходит под одежду | да |
-| `body` | одежда и плечи до нижнего края холста | да |
-| `ribbon` | лента, бант или хвост справа от головы, качается | да |
-| `locks` | пряди, лежащие поверх плеч | да |
-| `ears-r`, `ears-l` | уши целиком, даже если их закрывают волосы | да |
-| `earring-r`, `earring-l` | серьги, качаются от верхней точки | да |
-| `face` | лицо **без глаз, бровей и рта**: ровная кожа, нос, румянец. Лоб продолжается под чёлкой | нет |
-| `hair_shadow` | тень от чёлки на лице: силуэт чёлки, сдвинутый вниз на 10–16 точек и размытый. Цвет не важен | да |
-| `eyewhite-r`, `eyewhite-l` | белок глаза без радужки. По его краям программа строит веки | нет |
-| `irides-r`, `irides-l` | радужка со зрачком и бликами, **целым кругом**, даже там, где её закрывает веко | нет |
-| `eyelash-r`, `eyelash-l` | линия верхних ресниц по краю белка, складка века над ней, тонкая линия нижнего века | нет |
-| `eyebrow-r`, `eyebrow-l` | брови | нет |
-| `front_hair` | чёлка и пряди у лица | нет |
+| `back_hair` | the hair behind the head and neck, in one solid piece: the face will cover it | yes |
+| `neck` | the neck; it goes under the chin at the top and under the clothes at the bottom | yes |
+| `body` | clothes and shoulders down to the bottom edge of the canvas | yes |
+| `ribbon` | a ribbon, a bow or a ponytail to the right of the head, it sways | yes |
+| `locks` | strands of hair that lie over the shoulders | yes |
+| `ears-r`, `ears-l` | whole ears, even if the hair covers them | yes |
+| `earring-r`, `earring-l` | earrings, they swing from their top point | yes |
+| `face` | the face **without eyes, brows and mouth**: plain skin, the nose, the blush. The forehead continues under the bangs | no |
+| `hair_shadow` | the shadow of the bangs on the face: the shape of the bangs, moved down 10 to 16 pixels and blurred. The color does not matter | yes |
+| `eyewhite-r`, `eyewhite-l` | the white of the eye without the iris. The program builds the eyelids from its edges | no |
+| `irides-r`, `irides-l` | the iris with the pupil and highlights, **a full circle**, even where the eyelid covers it | no |
+| `eyelash-r`, `eyelash-l` | the upper lash line along the edge of the white, the eyelid crease above it, a thin line of the lower eyelid | no |
+| `eyebrow-r`, `eyebrow-l` | the brows | no |
+| `front_hair` | the bangs and the strands next to the face | no |
 
-Рот рисовать не нужно, его рисует программа. Цвета рта записаны в начале `ui/mouth.js`: поменяйте их, если кожа другого тона.
+You do not need to draw a mouth, the program draws it. Its colors are at the top of `ui/mouth.js`: change them if your character has a different skin tone.
 
-## Правила, без которых лицо сломается
+## Rules that keep the face from breaking
 
-1. **Каждый файл — весь холст 1080×1440** с прозрачным фоном. Не обрезайте слой по рисунку.
-2. **Дорисуйте спрятанное.** Голова поворачивается, и из-под чёлки выглядывает лоб, из-под лица — волосы и шея. Если там пусто, будет дыра.
-3. **Линия верхних ресниц сплошная и не тоньше 4 точек.** По ней глаз закрывается. Между ней и складкой века оставьте просвет хотя бы в 2 точки.
-4. **На лице не должно остаться следов глаз, бровей и рта.** Иначе при моргании проступит второй глаз.
-5. **Без белой каймы.** Если слой вырезан из рисунка на светлом фоне, край надо почистить.
-6. **Тень подбородка на шее не рисуйте**, программа кладёт её сама.
-7. **Оставьте место по бокам:** не меньше 40 точек от волос до края холста, пряди качаются.
+1. **Every file is the whole 1080×1440 canvas** with a transparent background. Do not crop a layer to the drawing.
+2. **Paint in what is hidden.** The head turns, and then the forehead shows from under the bangs, and the hair and neck from under the face. If nothing is there, you will see a hole.
+3. **The upper lash line is unbroken and at least 4 pixels thick.** The eye closes along it. Leave a gap of at least 2 pixels between it and the eyelid crease.
+4. **No traces of eyes, brows or mouth on the face layer.** Otherwise a second eye will show through when the character blinks.
+5. **No white fringe.** If you cut a layer out of a picture on a light background, clean its edge.
+6. **Do not draw the shadow of the chin on the neck,** the program adds it.
+7. **Leave room at the sides:** at least 40 pixels from the hair to the edge of the canvas, because the strands sway.
 
-## Как поставить
+## Putting it in
 
 ```powershell
 pip install numpy pillow
@@ -77,35 +79,35 @@ python tools/faces.py faces.png
 cargo build --release
 ```
 
-`pack.py` скажет, если слоя не хватает, размер не тот или глаза стоят не на месте. `faces.py` рисует восемь лиц тем же кодом, что и программа, поэтому собирать её для проверки не нужно.
+`pack.py` tells you if a layer is missing, the size is wrong or the eyes are not in place. `faces.py` draws eight faces with the same code the program uses, so you can check them without building.
 
-Образец лежит одним файлом `character/sample.svg`. Если рисуете в SVG, назовите верхние группы именами слоёв и запустите `python tools/svg.py character/ваш.svg`: он сделает все PNG сам. Старые PNG он перезапишет.
+The sample is a single file, `character/sample.svg`. If you draw in SVG, name the top groups after the layers and run `python tools/svg.py character/yours.svg`. It makes all the PNG files for you and overwrites the old ones.
 
-## Если что-то не так
+## If something looks wrong
 
-| Что видно | Почему | Что сделать |
+| What you see | Why | What to do |
 |---|---|---|
-| Глаз не закрывается или рвётся | линия ресниц тонкая, с разрывами или слилась со складкой | сделать линию сплошной, от 4 точек, отделить складку |
-| При моргании виден второй глаз | на слое `face` остались глаза | закрасить кожей |
-| Рот не на месте | лицо выше, ниже или крупнее шаблона | подогнать размер рисунка |
-| У лица светлая кайма | фон попал в край слоя | почистить край |
-| При повороте головы видна дыра | не дорисовано под верхним слоем | дорисовать волосы, лоб или шею |
-| Губы другого оттенка, чем кожа | цвета рта подобраны под светлую кожу | поменять цвета в начале `ui/mouth.js` |
-| Лента двигается странно | она не справа от головы | перенести вправо, к x = 730–890, или убрать слой |
+| The eye does not close, or it tears | the lash line is thin, broken, or merged with the crease | make the line unbroken, 4 pixels or more, and separate the crease |
+| A second eye shows when it blinks | the eyes are still on the `face` layer | paint them over with skin |
+| The mouth is in the wrong place | the face is higher, lower or bigger than the template | fit the picture to the template |
+| There is a light fringe around the face | the background got into the edge of the layer | clean the edge |
+| There is a hole when the head turns | nothing is painted under the upper layer | paint in the hair, the forehead or the neck |
+| The lips do not match the skin | the mouth colors are made for light skin | change the colors at the top of `ui/mouth.js` |
+| The ribbon moves in a strange way | it is not to the right of the head | move it to the right, to x = 730–890, or remove the layer |
 
-## Просьба для ИИ-помощника
+## A request for an AI assistant
 
-Если разрезать рисунок будет ИИ с доступом к файлам, ему можно дать такой текст:
+If an AI with access to your files is going to cut the picture, you can give it this text:
 
-> Прочитай docs/character.md. Возьми мой рисунок `рисунок.png` и сделай из него слои персонажа для папки character. Подгони размер по docs/template.png. Дорисуй всё, что спрятано под верхними слоями. Лицо сделай без глаз, бровей и рта. Потом запусти tools/pack.py и tools/faces.py, посмотри на все восемь лиц и исправь брак: каймы, дыры, следы второго глаза. Покажи мне лист лиц до сборки программы.
+> Read docs/character.md. Take my picture `picture.png` and turn it into character layers for the character folder. Fit it to docs/template.png. Paint in everything that is hidden under the upper layers. Make the face without eyes, brows and mouth. Then run tools/pack.py and tools/faces.py, look at all eight faces and fix the flaws: fringes, holes, traces of a second eye. Show me the sheet of faces before you build the program.
 
-## Если пропорции совсем другие
+## If the proportions are completely different
 
-Места лица записаны в четырёх файлах:
+The places of the face are written in four files:
 
-- `ui/rig.js` — середина головы `CX`, поворот шеи `NECK_Y`, высота глаз (330), нос (547, 400), челюсть (462);
-- `ui/mouth.js` — место и размер рта: `BOX`, `CX` и высота около 454;
-- `ui/life.js` — откуда персонаж смотрит: `EYES`;
-- `tools/pack.py` — где проверять глаза и подбородок: `EYES`, `CHIN`, объём головы `volume()`.
+- `ui/rig.js`: the center of the head `CX`, the pivot of the neck `NECK_Y`, the height of the eyes (330), the nose (547, 400), the jaw (462);
+- `ui/mouth.js`: the place and size of the mouth, `BOX`, `CX` and the height around 454;
+- `ui/life.js`: where the character looks from, `EYES`;
+- `tools/pack.py`: where to check the eyes and the chin, `EYES`, `CHIN`, and the volume of the head, `volume()`.
 
-Менять их вслепую трудно. После каждой правки смотрите `faces.py`.
+It is hard to change them blindly. Look at `faces.py` after every change.

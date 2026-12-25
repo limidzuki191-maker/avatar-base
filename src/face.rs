@@ -1,5 +1,5 @@
-//! Лицо по просьбе помощника. Программа face.exe (src/face_tool.rs) — MCP-сервер по stdio, а «face.exe joy» — то же одной командой.
-//! Чувство уходит запущенному аватару датаграммой на этом же компьютере. Каждая из двух программ берёт отсюда свою половину.
+//! Face on the assistant's request. face.exe (src/face_tool.rs) is a stdio MCP server; "face.exe joy" does the same in one command.
+//! The feeling goes to the running avatar as a local datagram. Each of the two programs takes its own half from here.
 #![allow(dead_code)]
 
 use std::{
@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 
 pub const PORT: u16 = 47611;
 const FEELINGS: [&str; 6] = ["joy", "care", "wow", "sly", "doubt", "calm"];
-const ABOUT: &str = "Меняет выражение лица аватара на экране пользователя. Вызывай в начале каждой реплики, в которой есть чувство, одновременно с речью, и ещё раз, когда чувство меняется. Вслух об этом не говори и ответа не жди. joy — радость, гордость, тепло; care — сочувствие, грусть, извинение; wow — удивление; sly — усмешка, шутка, хитрость, ирония; doubt — сомнение, недоверие, несогласие; calm — спокойно.";
+const ABOUT: &str = "Changes the facial expression of the avatar on the user's screen. Call it at the start of every reply that carries a feeling, at the same time as you speak, and again when the feeling changes. Do not mention it out loud and do not wait for the result. joy: happiness, pride, warmth; care: sympathy, sadness, apology; wow: surprise; sly: smirk, joke, mischief, irony; doubt: doubt, distrust, disagreement; calm: neutral.";
 
 pub fn serve() {
     if let Some(feeling) = std::env::args().nth(1) {
@@ -23,7 +23,7 @@ pub fn serve() {
         std::process::exit(result.is_err() as i32);
     }
     let mut out = std::io::stdout().lock();
-    // байтами, а не lines(): строка не в UTF-8 должна дать ошибку разбора, а не остановить сервер
+    // bytes, not lines(): a non-UTF-8 line should yield a parse error, not stop the server
     for line in std::io::stdin().lock().split(b'\n').map_while(Result::ok) {
         let reply = match serde_json::from_slice::<Value>(&line) {
             Ok(ask) => answer(&ask),
@@ -35,7 +35,7 @@ pub fn serve() {
     }
 }
 
-/// None — отвечать не на что: уведомление.
+/// None: a notification, nothing to reply to.
 fn answer(ask: &Value) -> Option<Value> {
     let id = ask.get("id")?;
     let method = ask["method"].as_str().unwrap_or_default();
@@ -67,14 +67,14 @@ fn answer(ask: &Value) -> Option<Value> {
 fn call(params: &Value) -> Value {
     let feeling = params["arguments"]["feeling"].as_str().filter(|f| FEELINGS.contains(f));
     let (text, bad) = match feeling {
-        _ if params["name"] != "show_feeling" => ("нет такого действия", true),
-        None => ("нет такого чувства", true),
+        _ if params["name"] != "show_feeling" => ("no such tool", true),
+        None => ("no such feeling", true),
         Some(f) => send(f).map_or_else(|why| (why, true), |_| ("shown on screen", false)),
     };
     json!({ "content": [{ "type": "text", "text": text }], "isError": bad })
 }
 
-/// Отправляет чувство аватару и ждёт подтверждения от его окна: «ok» без него ничего не значит.
+/// Sends the feeling to the avatar and waits for its window to confirm: an "ok" without that means nothing.
 fn send(feeling: &str) -> Result<(), &'static str> {
     let mut block = [0u8; 16];
     let answer = UdpSocket::bind(("127.0.0.1", 0)).and_then(|socket| {
@@ -89,7 +89,7 @@ fn send(feeling: &str) -> Result<(), &'static str> {
     }
 }
 
-/// Приёмник в самом аватаре. Ответ уходит отправителю, когда знак дошёл до окна.
+/// Receiver inside the avatar. The sender gets a reply once the sign reaches the window.
 pub struct Signs { socket: UdpSocket, from: Mutex<Option<SocketAddr>> }
 
 pub fn listen(on: impl Fn(&str) + Send + 'static) -> Option<Arc<Signs>> {
@@ -98,7 +98,7 @@ pub fn listen(on: impl Fn(&str) + Send + 'static) -> Option<Arc<Signs>> {
     thread::spawn(move || {
         let mut block = [0u8; 16];
         loop {
-            // слишком длинная датаграмма в Windows приходит ошибкой: слушаем дальше, но не крутимся вхолостую
+            // Windows reports an oversized datagram as an error: keep listening, but don't spin
             let Ok((n, from)) = mine.socket.recv_from(&mut block) else { thread::sleep(Duration::from_millis(100)); continue };
             if let Some(name) = FEELINGS.iter().find(|f| f.as_bytes() == &block[..n]) {
                 *mine.from.lock().unwrap() = Some(from);
@@ -110,7 +110,7 @@ pub fn listen(on: impl Fn(&str) + Send + 'static) -> Option<Arc<Signs>> {
 }
 
 impl Signs {
-    /// Окно получило знак и показало его (или скрыто и показать не может).
+    /// The window got the sign and showed it (or is hidden and can't).
     pub fn answer(&self, hidden: bool) {
         let Some(from) = self.from.lock().unwrap().take() else { return };
         let word = if hidden { "hidden" } else { "shown" };

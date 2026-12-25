@@ -1,76 +1,78 @@
-# Как устроено и как переделать под себя
+# How it works and how to make it yours
 
-## Что происходит во время разговора
+**English** · [Русский](ru/how-it-works.md)
+
+## What happens during a conversation
 
 ```mermaid
 flowchart LR
-  A[Программа звонка<br>по умолчанию ChatGPT] -->|голос| B[src/sound.rs]
-  B --> C[src/voice.rs<br>форма рта]
-  B --> D[src/words.rs<br>слова, Vosk]
-  D --> E[src/feel.rs<br>сеть чувств]
-  M[Микрофон<br>только громкость] --> T
-  C --> T[ui/talk.js, ui/life.js<br>поведение]
-  E --> J[ui/feel.js<br>решение] --> T
-  F[face.exe<br>знак от вашего ИИ] --> T
-  T --> R[ui/rig.js, ui/mouth.js<br>рисунок]
+  A[The calling app<br>ChatGPT by default] -->|voice| B[src/sound.rs]
+  B --> C[src/voice.rs<br>mouth shape]
+  B --> D[src/words.rs<br>words, Vosk]
+  D --> E[src/feel.rs<br>feelings network]
+  M[Microphone<br>volume level only] --> T
+  C --> T[ui/talk.js, ui/life.js<br>behavior]
+  E --> J[ui/feel.js<br>decision] --> T
+  F[face.exe<br>a sign from your AI] --> T
+  T --> R[ui/rig.js, ui/mouth.js<br>drawing]
 ```
 
-1. Windows помнит, какая программа включила микрофон. По этой записи аватар узнаёт, что начался звонок.
-2. Программа берёт звук одного приложения, а не всего компьютера. Музыка и игры ей не мешают.
-3. Маленькая сеть переводит звук в форму рта. На это уходит около 30 мс.
-4. Во время звонка работает второй процесс, `avatar.exe --words`: он распознаёт русскую речь и оценивает чувство фразы. После звонка процесс закрывается и освобождает память.
-5. Уровень микрофона подсказывает, что говорит человек. Сам звук микрофона программа не получает.
-6. Страница в прозрачном окне (WebView2, WebGL2) сводит всё вместе и рисует персонажа.
+1. Windows remembers which app has turned the microphone on. That record tells the avatar that a call has started.
+2. The program takes the sound of one app, not of the whole computer. Music and games do not get in the way.
+3. A small network turns the sound into a mouth shape. This takes about 30 ms.
+4. During a call a second process runs, `avatar.exe --words`. It recognizes Russian speech and scores the feeling of the phrase. After the call it closes and frees the memory.
+5. The microphone's volume level tells the program that the person is speaking. The program never gets the microphone's sound itself.
+6. A page in a transparent window (WebView2, WebGL2) puts everything together and draws the character.
 
-## Где что лежит
+## What is where
 
-| Файл | За что отвечает |
+| File | What it is responsible for |
 |---|---|
-| `src/main.rs` | окно поверх экрана, меню, значок у часов, мышь, настройки |
-| `src/sound.rs` | звук чужой программы, начало и конец звонка, наушники, громкость микрофона |
-| `src/voice.rs`, `voice.json` | звук → открытие и ширина рта |
-| `src/words.rs` | второй процесс: звук → слова → оценки чувств |
-| `src/feel.rs` | расчёт сети чувств |
-| `src/face.rs`, `face_tool.rs` | `face.exe`: лицом управляет другая программа |
-| `ui/rig.js` | рисунок: слои, поворот головы, веки, волосы |
-| `ui/mouth.js` | рот |
-| `ui/life.js` | взгляд, моргание, дыхание, пружины волос |
-| `ui/talk.js` | кто говорит, кивки, раздумье, сила каждого чувства `MOODS` |
-| `ui/feel.js`, `hint.js` | решение, какое чувство показать, и 766 слов-подсказок |
-| `character/` | слои персонажа, см. [character.md](character.md) |
-| `tools/` | подготовка персонажа, обучение сетей, проверки |
+| `src/main.rs` | the window on top of the screen, the menu, the icon near the clock, the mouse, the settings |
+| `src/sound.rs` | another app's sound, the start and end of a call, headphones, the microphone level |
+| `src/voice.rs`, `voice.json` | sound → how open and how wide the mouth is |
+| `src/words.rs` | the second process: sound → words → feeling scores |
+| `src/feel.rs` | the feelings network |
+| `src/face.rs`, `face_tool.rs` | `face.exe`: another program controls the face |
+| `ui/rig.js` | the drawing: layers, turning the head, eyelids, hair |
+| `ui/mouth.js` | the mouth |
+| `ui/life.js` | gaze, blinking, breathing, hair springs |
+| `ui/talk.js` | who is speaking, nods, thinking, the strength of every feeling, `MOODS` |
+| `ui/feel.js`, `hint.js` | which feeling to show, and 766 cue words |
+| `character/` | the character's layers, see [character.md](character.md) |
+| `tools/` | preparing a character, training the networks, tests |
 
-## Сборка
+## Building
 
-Нужны Windows 11, [Rust](https://rustup.rs) (вариант MSVC, установщик сам предложит средства сборки C++) и WebView2, который в Windows 11 уже есть.
+You need Windows 11, [Rust](https://rustup.rs) (the MSVC version, the installer will offer the C++ build tools) and WebView2, which is already part of Windows 11.
 
 ```powershell
 cargo build --release
 ```
 
-Готовые программы появятся в `target/release`: `avatar.exe`, `face.exe` и `sound-check.exe`. Папка `ui/` вшивается в `avatar.exe`, поэтому после любой правки страницы или персонажа нужна новая сборка.
+The programs appear in `target/release`: `avatar.exe`, `face.exe` and `sound-check.exe`. The `ui/` folder is built into `avatar.exe`, so you need to rebuild after any change to the page or the character.
 
-Программе нужна папка `vosk` с распознаванием речи и сетью чувств. Проще всего взять её из готового архива в Releases. Положите её в корень проекта и сделайте ссылку рядом с программой, это нужно один раз:
+The program needs the `vosk` folder with the speech recognition and the feelings network. The easiest way is to take it from the ready-made archive in Releases. Put it into the root of the project and make a link next to the program, you only need to do this once:
 
 ```powershell
 cmd /c mklink /J target\release\vosk vosk
 ```
 
-Собрать эту папку можно и самому:
+You can also put this folder together yourself:
 
-| Что положить в `vosk/` | Откуда |
+| What goes into `vosk/` | Where to get it |
 |---|---|
-| `libvosk.dll` и три библиотеки рядом с ней | `vosk-win64-0.3.45.zip` со [страницы Vosk](https://github.com/alphacep/vosk-api/releases/tag/v0.3.45) |
-| `model/` | [vosk-model-small-ru-0.22](https://alphacephei.com/vosk/models), содержимое архива |
-| `feel.bin` | `python tools/teach_feel.py`, см. [feelings.md](feelings.md) |
+| `libvosk.dll` and the three libraries next to it | `vosk-win64-0.3.45.zip` from the [Vosk page](https://github.com/alphacep/vosk-api/releases/tag/v0.3.45) |
+| `model/` | [vosk-model-small-ru-0.22](https://alphacephei.com/vosk/models), the contents of the archive |
+| `feel.bin` | `python tools/teach_feel.py`, see [feelings.md](feelings.md) |
 
-Без папки `vosk` программа тоже работает: губы, взгляд и кивки на месте, но чувств по словам не будет. Без одного `feel.bin` чувства ищутся только по списку слов, это заметно хуже.
+The program also works without the `vosk` folder: the lips, the gaze and the nods stay, but there are no emotions from words. If only `feel.bin` is missing, feelings are looked up in the word list, which is noticeably worse.
 
-Настройки лежат в папке `data` рядом с программой. Чтобы сбросить их, закройте аватара и удалите эту папку. Чтобы убрать программу с компьютера, удалите её папку: в систему она ничего не записывает.
+The settings are in the `data` folder next to the program. To reset them, close the avatar and delete that folder. To remove the program from your computer, delete its folder: it writes nothing to the system.
 
-## Другая программа вместо ChatGPT
+## Another app instead of ChatGPT
 
-Сейчас аватар слушает голосовой звонок в приложении ChatGPT для Windows. Чтобы слушать другую программу, поменяйте три строки в начале `src/sound.rs` и соберите заново:
+For now the avatar listens to a voice call in the ChatGPT app for Windows. To listen to another app, change three lines at the top of `src/sound.rs` and rebuild:
 
 ```rust
 pub const APP_EXE: &str = "MyAssistant.exe";
@@ -78,70 +80,76 @@ pub const APP_MIC: &str = r"NonPackaged\C:#Program Files#MyAssistant#MyAssistant
 pub const APP_OPEN: &str = r"C:\Program Files\MyAssistant\MyAssistant.exe";
 ```
 
-Проверено с приложением ChatGPT, пакет которого называется `OpenAI.Codex_2p2nqsd0c76g0`. Если у вас оно установлено под другим именем, аватар не заметит звонок: узнайте имя командой ниже и поменяйте `APP_MIC` и `APP_OPEN`.
+It has been tested with the ChatGPT app whose package is called `OpenAI.Codex_2p2nqsd0c76g0`. If yours is installed under another name, the avatar will not notice the call: find the name with the command below and change `APP_MIC` and `APP_OPEN`.
 
-- `APP_EXE` — имя файла программы, чей голос слушать.
-- `APP_MIC` — под каким именем Windows помнит её доступ к микрофону. У обычных программ это `NonPackaged\` и полный путь, где `\` заменены на `#`. У программ из Microsoft Store — имя пакета.
-- `APP_OPEN` — что открыть двойным щелчком по аватару.
+- `APP_EXE` is the file name of the app whose voice to listen to.
+- `APP_MIC` is the name under which Windows remembers the app's access to the microphone. For ordinary programs it is `NonPackaged\` and the full path with `#` instead of `\`. For Microsoft Store apps it is the package name.
+- `APP_OPEN` is what to open when you double-click the avatar.
 
-Точное имя для `APP_MIC` покажет команда. Сначала один раз включите микрофон в нужной программе:
+This command shows the exact name for `APP_MIC`. Turn the microphone on in that app once before you run it:
 
 ```powershell
 Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone' -Recurse | Select-Object -ExpandProperty Name
 ```
 
-**Ограничение:** программа должна включать микрофон, иначе аватар не узнает, что идёт разговор. Для программ, которые только говорят, это условие надо дописать в `src/sound.rs`, функция `call`.
+**The limit:** the app has to turn the microphone on, otherwise the avatar does not know that there is a conversation. For apps that only speak, this condition has to be extended in `src/sound.rs`, in the function `call`.
 
-**Что проверено:** вместо ChatGPT подставили обычный проигрыватель. Аватар начал слушать его, когда появилась отметка о микрофоне, и перестал, когда она пропала. Саму отметку в этой пробе поставили вручную. С настоящими помощниками, кроме ChatGPT, основа ещё не проверялась. Если попробуете, расскажите в Issues, что получилось.
+**What has been tested:** an ordinary media player was put in place of ChatGPT. The avatar started listening to it when the microphone record appeared and stopped when it was gone. The record itself was set by hand in this test. The base has not been tested with real assistants other than ChatGPT yet. If you try one, tell us in Issues how it went.
 
-## Свой ИИ управляет лицом сам
+## Let your own AI drive the face
 
-Если ваш ИИ знает, что он чувствует, угадывать по словам не нужно. Он может прислать чувство прямо. Доступны `joy` (радость), `care` (сочувствие), `wow` (удивление), `sly` (насмешка), `doubt` (сомнение) и `calm` (спокойно).
+If your AI knows what it feels, there is no need to guess from the words. It can send the feeling directly. You can use `joy`, `care` (sympathy), `wow` (surprise), `sly` (teasing), `doubt` and `calm`.
 
-**Командой:**
+**With a command:**
 
 ```powershell
 .\face.exe joy
 ```
 
-Ответ `shown on screen` приходит, только когда лицо действительно поменялось.
+The answer `shown on screen` comes only when the face has really changed.
 
-**Через MCP.** `face.exe` без слов работает как MCP-сервер (stdio) с одним действием `show_feeling`. Пример настройки для программ с файлом `mcpServers`:
+**Over MCP.** Without arguments `face.exe` works as an MCP server (stdio) with one tool, `show_feeling`. An example for programs that use an `mcpServers` file:
 
 ```json
-{ "mcpServers": { "avatar": { "command": "C:\\путь\\face.exe" } } }
+{ "mcpServers": { "avatar": { "command": "C:\\path\\face.exe" } } }
 ```
 
-**Напрямую.** Отправьте название чувства по UDP на `127.0.0.1:47611`. Ответ: `shown` или `hidden`, если аватар спрятан.
+**Directly.** Send the name of the feeling over UDP to `127.0.0.1:47611`. The answer is `shown`, or `hidden` if the avatar is hidden.
 
-Присланное чувство сильнее слов: до конца этого звонка аватар перестаёт угадывать сам. Порт открыт только для программ на этом же компьютере.
+A feeling that was sent is stronger than words: until the end of this call the avatar stops guessing by itself. The port is open only to programs on the same computer.
 
-Мы пробовали управлять лицом из облачного помощника. Команды доходят, но приходят на несколько секунд раньше или позже голоса, поэтому в живом звонке лучше работает угадывание по словам. Для своего ИИ, который работает на вашем компьютере, прямой знак удобнее.
+We tried to drive the face from a cloud assistant. The commands get through, but they arrive a few seconds before or after the voice, so in a live call guessing from the words works better. For your own AI that runs on your computer, a direct sign is more convenient.
 
-Губы при этом по-прежнему двигаются под голос. Чтобы они работали, укажите программу, из которой звучит ваш ИИ, [в трёх строках](#другая-программа-вместо-chatgpt).
+The lips still follow the voice. To make them work, set the app your AI speaks from in the [three lines](#another-app-instead-of-chatgpt).
 
-## Приложение для витуберов
+## A VTuber app
 
-Из этой основы можно сделать и такое. Уже есть живой рисунок, губы по голосу, чувства, прозрачное окно и свой персонаж из слоёв. Не хватает трёх вещей:
+You can make that from this base too. A live drawing, lips that follow a voice, emotions, a transparent window and your own layered character are already here. Three things are missing:
 
-- **Камера.** Нужно определять поворот головы, взгляд и моргание человека и передавать их в `ui/life.js` вместо собственного поведения персонажа. Подойдёт, например, MediaPipe Face Landmarker.
-- **Свой микрофон.** Сейчас губы двигаются под голос другой программы. Нужен вариант `src/sound.rs`, который берёт звук с микрофона.
-- **Вывод в OBS.** Захват прозрачного окна в OBS не проверялся.
+- **A camera.** The program would have to track the person's head, gaze and blinking and pass them to `ui/life.js` instead of the character's own behavior. MediaPipe Face Landmarker, for example, can do the tracking.
+- **Your own microphone.** For now the lips follow another app's voice. It needs a version of `src/sound.rs` that takes the sound from the microphone.
+- **Output to OBS.** Capturing the transparent window in OBS has not been tested.
 
-## Другой язык
+## Another language
 
-Русский язык нужен в трёх местах: модель Vosk (`vosk/model`), основа и фразы сети чувств (`tools/teach_feel.py`, `teach_phrases.json`) и список слов в `ui/feel.js`. Губы от языка почти не зависят: сеть училась на русских и английских голосах.
+The lips hardly depend on the language: the network learned from Russian and English voices. Gaze and nods do not depend on it at all. Emotions do. To move them to another language, replace three things:
 
-## Проверки
+1. **The speech model.** Take a [Vosk model](https://alphacephei.com/vosk/models) for your language and put it into `vosk/model`.
+2. **The feelings network.** Take a small BERT-like network for your language, write or translate the phrases in `tools/teach_phrases.json` and train it with `tools/teach_feel.py`. The code expects three layers of 312 numbers and a WordPiece vocabulary like the one in rubert-tiny2. For a network of another size, change the sizes in `src/feel.rs` and `tools/teach_feel.py`.
+3. **The cue words** in `ui/feel.js`. The code around them keeps only Russian letters (`а-я`), so change that too.
+
+Until then, delete the `vosk` folder next to `avatar.exe` when you talk in another language. Otherwise the program will look for Russian words in it, and the expressions will be random.
+
+## Tests
 
 ```powershell
-node tools/life.test.mjs                 # поведение: взгляд, моргание, рот, разговор
-python tools/faces.py faces.png          # как выглядит каждое чувство
-python tools/teach.py --verify           # губы: программа считает так же, как обучение
-python tools/teach_feel.py --verify      # чувства: то же самое
-python tools/hear.py закрытые            # вся цепочка: голос, слова, чувство
+node tools/life.test.mjs                 # behavior: gaze, blinking, mouth, conversation
+python tools/faces.py faces.png          # what every feeling looks like
+python tools/teach.py --verify           # lips: the program calculates the same as the training
+python tools/teach_feel.py --verify      # feelings: the same
+python tools/hear.py closed              # the whole chain: voice, words, feeling
 ```
 
-Для `hear.py` нужен русский голос Windows «Microsoft Irina Desktop». Вслух он ничего не произносит.
+`hear.py` needs the Russian Windows voice "Microsoft Irina Desktop". It does not say anything out loud.
 
-Разговор можно проверить и без звонка. Соберите программу с ключом `--features fake-call` и укажите запись голоса в переменной `AVATAR_CALL` (16 кГц, 16 бит, моно, без заголовка). Потом соберите заново без ключа.
+You can also test a conversation without a call. Build the program with `--features fake-call` and put the path to a voice recording into the `AVATAR_CALL` variable (16 kHz, 16 bit, mono, no header). Then build it again without that option.

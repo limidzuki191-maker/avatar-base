@@ -1,6 +1,6 @@
-//! Слова помощника. Второй процесс «avatar.exe --words» получает звук и отдаёт услышанный текст (библиотека Vosk, без интернета).
-//! Отдельный процесс нужен, чтобы после звонка Windows забрала всю память модели, а сбой распознавания не уронил аватар.
-//! Каждую фразу тут же оценивает сеть чувств (feel.rs). Ни звук, ни текст на диск не пишутся.
+//! The assistant's words. A second process, "avatar.exe --words", takes audio and returns the heard text (Vosk library, offline).
+//! A separate process so Windows reclaims all model memory after a call and a recognizer crash can't take down the avatar.
+//! The feeling net (feel.rs) scores each phrase right away. Neither audio nor text is written to disk.
 
 use std::{
     ffi::{c_char, c_int, c_void, CStr},
@@ -22,12 +22,12 @@ use windows::{
     },
 };
 
-const BLOCK: usize = 3200; // 100 мс: 16 кГц, 16 бит, моно
-const PAUSE: u64 = 1_200; // мс тишины, после которых начинается новая мысль, а прежние слова сеть уже не учитывает
-const FRESH: u64 = 30_000; // мс: библиотека копит варианты фраз, за 10 минут речи 150 МБ; начинаем заново в паузе между фразами
+const BLOCK: usize = 3200; // 100 ms: 16 kHz, 16-bit, mono
+const PAUSE: u64 = 1_200; // ms of silence after which a new thought starts and the net drops earlier words
+const FRESH: u64 = 30_000; // ms: the library hoards phrase hypotheses, 150 MB per 10 min of speech; restart between phrases
 
-/// Запускает слушателя; on получает текст фразы, пока она звучит, оценки сети (z) и конец фразы (end), а между фразами пустую строку.
-/// Слушатель закончит работу сам, когда закроется отправитель или исчезнет аватар.
+/// Starts the listener; on gets the phrase text as it is spoken, net scores (z), phrase end (end), and empty text between phrases.
+/// The listener exits on its own when the sender closes or the avatar is gone.
 pub fn start(on: impl Fn(Value) + Send + 'static) -> Option<SyncSender<Vec<u8>>> {
     let mut child = Command::new(std::env::current_exe().ok()?)
         .arg("--words")
@@ -37,7 +37,7 @@ pub fn start(on: impl Fn(Value) + Send + 'static) -> Option<SyncSender<Vec<u8>>>
         .spawn()
         .ok()?;
     let (mut input, output) = (child.stdin.take()?, child.stdout.take()?);
-    let (to, from) = sync_channel::<Vec<u8>>(3000); // полминуты кусков по 10 мс: хватает на загрузку модели, дальше лишнее теряем
+    let (to, from) = sync_channel::<Vec<u8>>(3000); // 30 s of 10 ms chunks: covers model loading, beyond that extra is dropped
     thread::spawn(move || for chunk in from {
         if input.write_all(&chunk).is_err() { break; }
     });
@@ -53,14 +53,14 @@ pub fn start(on: impl Fn(Value) + Send + 'static) -> Option<SyncSender<Vec<u8>>>
     Some(to)
 }
 
-/// Сам слушатель: звук на входе, на выходе через табуляцию «миллисекунда, текст, конец предложения 0 или 1, шесть оценок» при каждом изменении.
-/// Текст нарастает: предложения, сказанные подряд, склеены, иначе сеть судит о втором без первого.
+/// The listener itself: audio in; on every change, tab-separated "millisecond, text, sentence end 0 or 1, six scores" out.
+/// The text accumulates: back-to-back sentences are joined, or the net would judge the second without the first.
 pub fn serve() -> Option<()> {
     let dir = std::env::current_exe().ok()?.parent()?.join("vosk");
-    std::env::set_current_dir(&dir).ok()?; // русские буквы в пути библиотека не понимает, поэтому модель открываем как «model»
+    std::env::set_current_dir(&dir).ok()?; // the library chokes on non-ASCII paths, so open the model as "model"
     unsafe {
         let lib = LoadLibraryExW(&HSTRING::from(dir.join("libvosk.dll").as_path()), None, LOAD_WITH_ALTERED_SEARCH_PATH).ok()?;
-        // иначе при загрузке модели восемь потоков занимают впрок ещё гигабайт
+        // otherwise eight threads grab an extra gigabyte up front while loading the model
         if let Some(threads) = GetProcAddress(lib, s!("_ZN5kaldi13g_num_threadsE")) { *(threads as *mut c_int) = 1; }
         let quiet: extern "C" fn(c_int) = transmute(GetProcAddress(lib, s!("vosk_set_log_level"))?);
         let load: extern "C" fn(*const c_char) -> *mut c_void = transmute(GetProcAddress(lib, s!("vosk_model_new"))?);
@@ -71,13 +71,13 @@ pub fn serve() -> Option<()> {
         let part: extern "C" fn(*mut c_void) -> *const c_char = transmute(GetProcAddress(lib, s!("vosk_recognizer_partial_result"))?);
 
         quiet(-1);
-        let feel = crate::feel::Feel::load(Path::new("feel.bin")); // нет файла — чувство найдут по списку слов
+        let feel = crate::feel::Feel::load(Path::new("feel.bin")); // no file: the feeling is found from the word list
         let model = load(c"model".as_ptr());
         if model.is_null() { return None; }
         let mut ear = new(model, 16000.0);
         let (mut input, mut out) = (std::io::stdin().lock(), std::io::stdout().lock());
         let (mut block, mut ms, mut born, mut last) = ([0u8; BLOCK], 0, 0, String::new());
-        let (mut told, mut ended): (Vec<String>, u64) = (Vec::new(), 0); // уже законченные предложения этой мысли
+        let (mut told, mut ended): (Vec<String>, u64) = (Vec::new(), 0); // finished sentences of this thought
         while !ear.is_null() && input.read_exact(&mut block).is_ok() {
             ms += 100;
             let done = push(ear, block.as_ptr(), BLOCK as c_int) == 1;
