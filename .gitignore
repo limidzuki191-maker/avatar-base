@@ -1,0 +1,6 @@
+/target/
+/vosk/
+/models/
+/data/
+/gen/
+__pycache__/

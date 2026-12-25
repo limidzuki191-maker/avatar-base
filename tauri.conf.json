@@ -1,0 +1,11 @@
+{
+  "productName": "avatar",
+  "identifier": "local.avatar.base",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}
